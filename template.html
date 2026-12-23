@@ -1,0 +1,2682 @@
+<!DOCTYPE html>
+<!--
+INSTRUCTIONS FOR THIS DECK. Keep this comment in every copy.
+
+Start a deck
+  1. Copy template.html to YYYY-MM-DD-topic.html in the same folder.
+  2. The slides after the title are a catalog of elements, not an outline. Plan your own slides, build each one
+     from the elements it needs, then delete the catalog slides. Slide numbers update by themselves.
+  3. Put images in assets/.
+
+Format
+  Self-contained 16:9 HTML (1280x720), keyboard navigation, one slide per page when printed.
+  Merriweather titles, Arial body text, light background.
+  Blue for knowledge, green for practice, amber for caveats, gray for everything else.
+
+Build a slide
+  - Copy a whole <section class="slide"> to keep the eyebrow, title and footer, and replace what is in .slide-body.
+  - No subtext under the title (<p class="lead">) unless it is strictly necessary.
+  - Arrange elements with .grid-2, .grid-3, .grid-60-40 (figure with cards), .grid-screenshot and .stack.
+  - Use the existing classes instead of inline styles. Leave out the .use labels, which only name the elements here.
+  - Give the arrow marker of each diagram its own id.
+
+Presenter notes
+  One <aside class="notes"> per slide, before </section>, as plain text. Never shown on the slide or in print.
+
+Using the deck (all controls are in the bar at the bottom)
+  - Review mode is the default. Double-click edits text in place; a single click offers to edit, comment
+    or remove (Delete key). Click the empty area of a card or tile to select all of it. Ctrl/Cmd+Z undoes a removal.
+    The eye (V) turns view-only on and off; it stays pressed while on.
+  - Comments, edits and removals, including edited notes, are first kept only in the browser. Once there are any, the bar
+    shows their count and two buttons:
+    Save (Ctrl/Cmd+S) writes edits and removals into this file. Chrome and Edge only; the first time, choose
+    this file when the browser asks. If the file changed in the meantime, reload the deck before saving.
+    Copy (C) copies all of them, to paste to an AI assistant. Comments are never saved to the file.
+    "Clear all" in the changes panel removes them afterwards.
+  - Notes (N) opens the presenter window: current and next slide, notes, timer. It stays in step with the deck.
+  - Present (P) opens the notes window and shows the deck read-only. Rearrange the windows, then click the slide:
+    the deck goes fullscreen and the timer starts. With the notes window already open, both happen at once.
+  - Fullscreen (F) only enlarges the deck: editing still works. With View on, the bar fades.
+    Esc leaves fullscreen and the presentation. Turning View off during a talk allows editing; the talk goes on.
+
+  Save finds texts by position, so keep the SLIDES_START and SLIDES_END comments around the slides.
+
+Editable text in figures
+  When generating or changing a figure, keep every text field editable in Review mode:
+  - Write text as live HTML or SVG <text>, never as outlined paths or as part of an image.
+    Screenshots of the real system are the exception.
+  - Give each label its own element, apart from shapes such as legend swatches.
+  - In SVG, use one plain <text> per line, without <tspan>, so editing cannot flatten any styling.
+  - Check the new figure by double-clicking its labels in Review mode.
+-->
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes" />
+  <title>Project name</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Merriweather:wght@400;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-outer: #eef2f6;
+      --bg-slide: #ffffff;
+      --bg-soft: #f7f9fc;
+      --ink: #1b2430;
+      --ink-muted: #526071;
+      --border: #dde4ee;
+
+      /* Shared visual style: blue = knowledge, green = practice */
+      --blue: #1d5aa6;
+      --blue-soft: #eaf2fc;
+      --blue-border: #bfd6f6;
+
+      --green: #1d7a4c;
+      --green-soft: #eaf6ef;
+      --green-border: #b8e2cb;
+
+      --amber: #9a5b13;
+      --amber-soft: #fdf4e7;
+      --amber-border: #f2d3a2;
+
+      --font-title: 'Merriweather', Georgia, serif;
+      --font-body: Arial, Helvetica, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      min-height: 100%;
+      min-height: 100dvh;
+      background: var(--bg-outer);
+      color: var(--ink);
+      font-family: var(--font-body);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .deck-viewport {
+      width: 100%;
+      height: 100vh;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: safe center;
+      justify-content: safe center;
+      gap: 10px;
+      padding: 12px 12px max(10px, env(safe-area-inset-bottom));
+      overflow: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .stage-sizer {
+      position: relative;
+      flex-shrink: 0;
+      width: 1280px;
+      height: 720px;
+    }
+
+    .slide-stage {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 1280px;
+      height: 720px;
+      transform-origin: top left;
+    }
+
+    .slide {
+      position: absolute;
+      inset: 0;
+      width: 1280px;
+      height: 720px;
+      background: var(--bg-slide);
+      border-radius: 14px;
+      box-shadow: 0 18px 48px rgba(15, 23, 42, 0.10);
+      padding: 54px 66px 48px;
+      display: none;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+    }
+
+    .slide.active {
+      display: flex;
+    }
+
+    /* Typography */
+    .eyebrow {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .pill {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+    .pill-blue { background: var(--blue-soft); color: var(--blue); border: 1px solid var(--blue-border); }
+    .pill-green { background: var(--green-soft); color: var(--green); border: 1px solid var(--green-border); }
+    .pill-neutral { background: #f1f5f9; color: var(--ink-muted); border: 1px solid var(--border); }
+
+    h1 {
+      font-family: var(--font-title);
+      font-size: 46px;
+      line-height: 1.22;
+      font-weight: 700;
+      color: var(--ink);
+      letter-spacing: -0.01em;
+    }
+
+    h2 {
+      font-family: var(--font-title);
+      font-size: 32px;
+      line-height: 1.28;
+      font-weight: 700;
+      color: var(--ink);
+      margin-bottom: 10px;
+    }
+
+    h3 {
+      font-family: var(--font-title);
+      font-size: 19px;
+      line-height: 1.35;
+      font-weight: 700;
+      color: var(--ink);
+      margin-bottom: 10px;
+    }
+
+    .lead {
+      font-size: 20px;
+      line-height: 1.48;
+      color: var(--ink-muted);
+      max-width: 980px;
+    }
+
+    .slide-body {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      margin-top: 22px;
+    }
+
+    .slide-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      color: #8492a6;
+      padding-top: 14px;
+    }
+
+    /* Layout helpers */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 28px;
+      align-items: stretch;
+    }
+
+    .grid-screenshot {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 38px;
+      align-items: center;
+    }
+
+    .grid-60-40 {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 32px;
+      align-items: center;
+    }
+
+    .card {
+      background: var(--bg-soft);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 24px 26px;
+    }
+
+    .card-blue {
+      background: var(--blue-soft);
+      border: 1px solid var(--blue-border);
+    }
+    .card-blue h3 { color: var(--blue); }
+
+    .card-green {
+      background: var(--green-soft);
+      border: 1px solid var(--green-border);
+    }
+    .card-green h3 { color: var(--green); }
+
+    .card-white {
+      background: #ffffff;
+      border: 1px solid var(--border);
+    }
+
+    ul.clean {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 13px;
+    }
+
+    ul.clean li {
+      position: relative;
+      padding-left: 20px;
+      font-size: 18px;
+      line-height: 1.45;
+      color: var(--ink);
+    }
+
+    ul.clean li::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 10px;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--blue);
+    }
+
+    .card-green ul.clean li::before,
+    ul.clean.green li::before {
+      background: var(--green);
+    }
+
+    .muted {
+      color: var(--ink-muted);
+    }
+
+    strong.blue { color: var(--blue); }
+    strong.green { color: var(--green); }
+
+    /* Stat strip */
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+    }
+
+    .stat {
+      background: var(--bg-soft);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px 18px;
+    }
+
+    .stat-num {
+      font-family: var(--font-title);
+      font-size: 28px;
+      font-weight: 700;
+      color: var(--blue);
+      line-height: 1.15;
+    }
+
+    .stat-num.green { color: var(--green); }
+
+    .stat-label {
+      font-size: 14px;
+      color: var(--ink-muted);
+      margin-top: 4px;
+      line-height: 1.3;
+    }
+
+    /* Phone screenshot frame (light bezel, snug to 1:2 screenshot) */
+    .phone-frame {
+      width: fit-content;
+      background: #f1f5f9;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 26px;
+      padding: 8px;
+      box-shadow: 0 14px 32px rgba(15, 23, 42, 0.12);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .phone-frame img {
+      height: 500px;
+      width: auto;
+      border-radius: 18px;
+      display: block;
+    }
+
+    /* Title slide accents */
+    .title-slide {
+      justify-content: center;
+      background: linear-gradient(135deg, #ffffff 0%, #f5f9ff 62%, #eef8f2 100%);
+    }
+
+    .title-bar {
+      width: 92px;
+      height: 5px;
+      border-radius: 3px;
+      background: linear-gradient(90deg, var(--blue) 0%, var(--green) 100%);
+      margin: 26px 0 24px;
+    }
+
+    .title-question {
+      font-size: 24px;
+      line-height: 1.48;
+      color: var(--ink);
+      max-width: 900px;
+    }
+
+    .title-meta {
+      margin-top: 44px;
+      display: flex;
+      gap: 28px;
+      font-size: 16px;
+      color: var(--ink-muted);
+    }
+
+    /* Illustrative tag */
+    .illustrative-box {
+      position: relative;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px 20px 14px;
+    }
+
+    .illustrative-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+
+    .illustrative-title {
+      font-family: var(--font-title);
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .illustrative-tag {
+      flex-shrink: 0;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+      background: #f1f5f9;
+      padding: 3px 8px;
+      border-radius: 6px;
+    }
+
+    svg.responsive-svg {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    /* Bridge callout */
+    .bridge-banner {
+      background: linear-gradient(90deg, var(--blue-soft) 0%, #f5f8fb 50%, var(--green-soft) 100%);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+    }
+
+    .bridge-banner p {
+      font-size: 17px;
+      line-height: 1.4;
+      color: var(--ink);
+    }
+
+    /* Benchmark table */
+    table.bench-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14.5px;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    table.bench-table th,
+    table.bench-table td {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+      text-align: center;
+      vertical-align: middle;
+    }
+
+    table.bench-table th {
+      background: var(--bg-soft);
+      font-family: var(--font-title);
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    table.bench-table th:first-child,
+    table.bench-table td:first-child {
+      text-align: left;
+      font-weight: 700;
+      padding-left: 18px;
+      width: 145px;
+    }
+
+    table.bench-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    .tag-gen {
+      color: var(--blue);
+      font-weight: 700;
+      font-size: 14.5px;
+    }
+
+    .tag-ref {
+      color: var(--green);
+      font-size: 12.5px;
+      font-weight: 700;
+    }
+
+    .tag-muted {
+      color: #94a3b8;
+      font-size: 12px;
+    }
+
+    /* Element variants */
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+    .grid-tight { gap: 20px; }
+    .stack { display: flex; flex-direction: column; gap: 16px; }
+    .card-amber { background: var(--amber-soft); border-color: var(--amber-border); }
+    .card-amber h3 { color: var(--amber); }
+    .card-compact { padding: 16px 22px; }
+    .card-compact h3 { margin-bottom: 6px; }
+    .card-compact p, .card-compact ul.clean li { font-size: 16px; line-height: 1.42; }
+    .card-compact ul.clean { gap: 8px; }
+    .card-compact ul.clean li::before { top: 7px; }
+    .top-blue { border-top: 4px solid var(--blue); }
+    .top-green { border-top: 4px solid var(--green); }
+    .card > .pill { margin-bottom: 12px; }
+    .stats-2 { grid-template-columns: repeat(2, 1fr); }
+    .stats-3 { grid-template-columns: repeat(3, 1fr); }
+    .stat-num.muted { color: var(--ink-muted); }
+    .step-num { font-family: var(--font-title); font-size: 28px; font-weight: 700; color: var(--blue); line-height: 1.15; margin-bottom: 8px; }
+    .step-num.green { color: var(--green); }
+    .criterion { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 9px 0; font-size: 16px; line-height: 1.35; }
+    .criterion + .criterion { border-top: 1px solid rgba(82, 96, 113, .18); }
+    .badge { flex-shrink: 0; font-size: 12.5px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: #f1f5f9; color: var(--ink-muted); border: 1px solid #cbd5e1; }
+    .badge.blue { background: var(--blue-soft); color: var(--blue); border-color: var(--blue-border); }
+    .badge.amber { background: var(--amber-soft); color: var(--amber); border-color: var(--amber-border); }
+    .legend { display: flex; gap: 14px; font-size: 13px; color: var(--ink-muted); white-space: nowrap; }
+    .legend i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 5px; background: #94a3b8; }
+    .legend i.blue { background: var(--blue); }
+    .legend i.green { background: var(--green); }
+    .screenshot-slot { width: 210px; height: 400px; border: 2px dashed #94a3b8; border-radius: 18px; display: flex; align-items: center; justify-content: center; text-align: center; padding: 20px; color: var(--ink-muted); }
+    /* Names an element in the template; not used in real decks */
+    .use { font-size: 13px; font-weight: 700; color: var(--ink-muted); margin-bottom: 7px; }
+    /* Inherited defaults, so a figure can still set its own sizes and colors as attributes */
+    .slide svg { font-family: Arial, sans-serif; font-size: 14px; fill: var(--ink); }
+    .slide svg .b { font-weight: 700; }
+    .slide svg .s { font-size: 13px; fill: var(--ink-muted); }
+    .slide svg .w { font-weight: 700; fill: #fff; }
+
+    /* Navigation bar (floating & movable) */
+    .nav-bar {
+      position: fixed;
+      bottom: max(12px, env(safe-area-inset-bottom));
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 5px 12px 5px 8px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.12);
+      white-space: nowrap;
+      z-index: 130;
+      touch-action: none;
+      user-select: none;
+    }
+
+    .drag-handle {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: #94a3b8;
+      font-size: 13px;
+      letter-spacing: -2px;
+      padding: 4px 5px 4px 3px;
+      cursor: grab;
+      touch-action: none;
+      user-select: none;
+    }
+    .drag-handle:active, .is-dragging .drag-handle { cursor: grabbing; color: var(--blue); }
+    .is-dragging { box-shadow: 0 12px 28px rgba(15, 23, 42, 0.22); }
+
+    .nav-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border: none;
+      background: transparent;
+      color: var(--ink);
+      font-family: var(--font-body);
+      font-size: 14px;
+      font-weight: 700;
+      padding: 6px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s ease;
+    }
+
+    .nav-btn:hover:not(:disabled) {
+      background: #eef2f6;
+    }
+
+    .nav-btn:disabled {
+      opacity: 0.35;
+      cursor: default;
+    }
+
+    .nav-counter {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink-muted);
+      min-width: 42px;
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    @media (max-width: 900px) {
+      .deck-viewport {
+        gap: 6px;
+        padding: 6px 8px max(6px, env(safe-area-inset-bottom));
+      }
+      .nav-bar {
+        padding: 3px 10px;
+        gap: 6px;
+      }
+      .nav-btn {
+        font-size: 13px;
+        padding: 5px 10px;
+      }
+      .nav-counter {
+        font-size: 12px;
+        min-width: 36px;
+      }
+    }
+
+    /* Short landscape phone: give 100% of vertical height to the slide; tuck nav in bottom-right corner */
+    @media (max-height: 520px) {
+      .deck-viewport {
+        padding: 4px 6px;
+        gap: 4px;
+      }
+      .nav-bar {
+        left: auto;
+        right: 8px;
+        bottom: 8px;
+        transform: none;
+        padding: 2px 6px;
+        gap: 2px;
+        background: rgba(255, 255, 255, 0.90);
+      }
+      .nav-btn {
+        font-size: 12px;
+        padding: 4px 7px;
+      }
+      .nav-counter {
+        font-size: 11px;
+        min-width: 32px;
+      }
+    }
+
+    /* Buttons in the changes panel and comment box */
+    .r-btn {
+      border: 1px solid var(--border);
+      background: #ffffff;
+      color: var(--ink);
+      font-family: var(--font-body);
+      font-size: 12.5px;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s ease;
+    }
+    .r-btn:hover { background: #f1f5f9; }
+    .r-btn.green { background: var(--green-soft); border-color: var(--green-border); color: var(--green); }
+    .r-btn.blue { background: var(--blue); border-color: var(--blue); color: #ffffff; }
+    .r-btn.blue:hover { background: #174988; }
+
+    /* Highlightable elements in Review mode */
+    body.review-active .slide [data-review-target] {
+      cursor: pointer;
+      transition: outline-color 0.12s ease, background-color 0.12s ease;
+    }
+    body.review-active .slide [data-review-target]:hover:not(:has([data-review-target]:hover)) {
+      outline: 2px solid rgba(29, 90, 166, 0.45);
+      outline-offset: 2px;
+      border-radius: 5px;
+    }
+    body.review-active .slide [data-review-target].is-selected {
+      outline: 2.5px solid var(--blue);
+      outline-offset: 2px;
+      border-radius: 5px;
+    }
+    body.review-active .slide [data-review-target].is-editing {
+      outline: 2px dashed var(--green);
+      outline-offset: 3px;
+      background: rgba(29, 122, 76, 0.08);
+      border-radius: 5px;
+      cursor: text;
+    }
+    body.review-active .slide svg [data-review-target].is-editing {
+      outline: none; /* the input laid over it has its own */
+    }
+    body.review-active .slide [data-review-target].has-comment {
+      position: relative;
+      outline: 2px solid #d97706;
+      outline-offset: 2px;
+      border-radius: 6px;
+    }
+
+    .slide .is-removed { display: none !important; }
+    body.review-active .slide .will-remove {
+      outline: 2.5px solid #dc2626 !important;
+      outline-offset: 2px;
+      border-radius: 5px;
+    }
+
+    .review-pin {
+      display: none;
+      position: absolute;
+      top: -12px;
+      right: -12px;
+      min-width: 24px;
+      height: 24px;
+      padding: 0 6px;
+      border-radius: 999px;
+      background: #d97706;
+      color: #ffffff;
+      font-family: var(--font-body);
+      font-size: 12px;
+      font-weight: 700;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.25);
+      cursor: pointer;
+      z-index: 20;
+      user-select: none;
+    }
+    body.review-active .review-pin { display: inline-flex; }
+
+    /* Input laid over an SVG label, which cannot be contenteditable */
+    .svg-editor {
+      position: fixed;
+      display: none;
+      z-index: 190;
+      font-family: var(--font-body);
+      color: var(--ink);
+      background: #ffffff;
+      border: 2px dashed var(--green);
+      border-radius: 5px;
+      padding: 1px 4px;
+    }
+
+    /* Floating choice pill (Edit | Comment) */
+    .action-chooser {
+      position: fixed;
+      display: none;
+      align-items: center;
+      gap: 4px;
+      background: var(--ink);
+      color: #ffffff;
+      border-radius: 10px;
+      padding: 5px 7px;
+      box-shadow: 0 10px 26px rgba(15, 23, 42, 0.28);
+      z-index: 200;
+    }
+    .action-chooser.open { display: inline-flex; }
+    .action-chooser button {
+      border: none;
+      background: transparent;
+      color: #ffffff;
+      font-family: var(--font-body);
+      font-size: 13px;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 7px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .action-chooser button:hover { background: rgba(255, 255, 255, 0.14); }
+    .action-chooser .sep { width: 1px; height: 16px; background: rgba(255, 255, 255, 0.25); }
+
+    /* Anchored comment popover */
+    .comment-popover {
+      position: fixed;
+      display: none;
+      width: min(320px, calc(100vw - 24px));
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 12px;
+      padding: 12px 14px;
+      box-shadow: 0 14px 36px rgba(15, 23, 42, 0.22);
+      z-index: 210;
+    }
+    .comment-popover.open { display: block; }
+    .cp-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #b45309;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .cp-quote {
+      font-size: 12px;
+      color: var(--ink-muted);
+      background: var(--bg-soft);
+      border-left: 3px solid var(--blue);
+      padding: 5px 8px;
+      border-radius: 4px;
+      margin-bottom: 8px;
+      max-height: 48px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .cp-input {
+      width: 100%;
+      min-height: 74px;
+      resize: vertical;
+      font-family: var(--font-body);
+      font-size: 13.5px;
+      line-height: 1.4;
+      color: var(--ink);
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 8px 10px;
+      margin-bottom: 8px;
+    }
+    .cp-input:focus { outline: 2px solid var(--blue); border-color: var(--blue); background: #ffffff; }
+    .cp-actions {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+    .cp-actions-right {
+      display: flex;
+      gap: 6px;
+      margin-left: auto;
+    }
+    .r-btn.danger {
+      color: #b91c1c;
+      border-color: #fecaca;
+      background: #fef2f2;
+    }
+    .r-btn.danger:hover { background: #fee2e2; }
+
+    /* Comments drawer */
+    .comments-drawer {
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      width: min(360px, 92vw);
+      background: #ffffff;
+      border-left: 1px solid var(--border);
+      z-index: 250;
+      display: flex;
+      flex-direction: column;
+      transform: translateX(100%);
+      transition: transform 0.2s ease;
+    }
+    .comments-drawer.open {
+      transform: translateX(0);
+      box-shadow: -12px 0 36px rgba(15, 23, 42, 0.16); /* when closed it would show at the edge */
+    }
+    .drawer-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      font-family: var(--font-title);
+      font-size: 16px;
+      font-weight: 700;
+    }
+    .drawer-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .drawer-item {
+      background: var(--bg-soft);
+      border: 1px solid var(--border);
+      border-left: 4px solid #d97706;
+      border-radius: 8px;
+      padding: 10px 12px;
+      cursor: pointer;
+    }
+    .drawer-item:hover { background: #f1f5f9; }
+    .drawer-item.is-edit { border-left-color: var(--green); }
+    .drawer-item.is-edit .drawer-target { color: var(--ink-muted); text-decoration: line-through; }
+    .drawer-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--ink-muted);
+      margin-bottom: 4px;
+    }
+    .drawer-target {
+      font-size: 12px;
+      color: var(--blue);
+      margin-bottom: 5px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .drawer-text {
+      font-size: 13.5px;
+      line-height: 1.4;
+      color: var(--ink);
+    }
+    .drawer-del {
+      border: none;
+      background: transparent;
+      color: #94a3b8;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+    .drawer-del:hover { color: #dc2626; background: #fee2e2; }
+    .drawer-actions {
+      display: flex;
+      gap: 6px;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 64px;
+      left: 50%;
+      transform: translateX(-50%) translateY(12px);
+      background: var(--ink);
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 8px 14px;
+      border-radius: 999px;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.22);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 300;
+      white-space: nowrap;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* Bar tools: changes, notes, read-only, present */
+    [hidden] { display: none !important; }
+    .slide .notes { display: none; }
+    .nav-btn .lbl { font-size: 13px; }
+    .bar-sep { width: 1px; height: 20px; background: var(--border); margin: 0 4px; }
+    .changes { display: inline-flex; background: #fef3c7; border: 1px solid #fcd34d; border-radius: 999px; }
+    .changes .nav-btn { color: #92400e; padding: 5px 11px; }
+    .changes { overflow: hidden; }
+    .changes .nav-btn { border-radius: 0; }
+    .changes .nav-btn + .nav-btn { border-left: 1px solid #fcd34d; }
+    .changes .nav-btn:hover:not(:disabled) { background: #fde68a; }
+    .nav-btn.present { background: var(--blue); color: #fff; }
+    .nav-btn.present:hover:not(:disabled) { background: #174988; }
+    .start-hint { display: none; position: fixed; left: 50%; top: 24px; transform: translateX(-50%); z-index: 150; background: var(--ink); color: #fff; font-size: 16px; font-weight: 700; line-height: 1.4; padding: 12px 20px; border-radius: 12px; width: max-content; max-width: calc(100vw - 24px); pointer-events: none; }
+    body.awaiting-screen .start-hint { display: block; }
+    body.awaiting-screen .deck-viewport { cursor: pointer; }
+    body:not(.review-active) .changes { display: none; }
+    [aria-pressed] .lbl { display: none; }
+    .nav-btn[aria-pressed="true"], .nav-btn[aria-pressed="true"]:hover:not(:disabled) { background: #cfe0f7; color: var(--blue); box-shadow: inset 0 1px 3px rgba(15, 23, 42, 0.28); }
+    @media (min-width: 701px) { [aria-pressed="true"] .lbl { display: inline; } }
+
+    /* Fullscreen and presenting: the slide fills the screen, with View on or off. With View on, the bar
+       fades when the mouse rests. */
+    body.filled { background: #000; }
+    body.filled .deck-viewport { padding: 0; background: #000; }
+    body.filled .slide { border-radius: 0; box-shadow: none; }
+    body.clean .nav-bar { transition: opacity .2s; }
+    body.clean.idle .nav-bar { opacity: 0; pointer-events: none; }
+    body.clean.idle { cursor: none; }
+    @media (max-width: 700px) { .nav-btn .lbl { display: none; } .nav-btn, .changes .nav-btn { padding: 6px; } .bar-sep { margin: 0 1px; } .nav-bar { gap: 2px; padding: 5px 6px; } .drag-handle { display: none; } }
+
+    /* Print / PDF export: one slide per landscape page */
+    @media print {
+      @page { size: 1280px 720px; margin: 0; }
+      html, body { background: #ffffff; overflow: visible; height: auto; }
+      .deck-viewport { display: block; padding: 0; height: auto; }
+      .stage-sizer { width: auto !important; height: auto !important; }
+      .slide-stage { position: relative; width: auto; height: auto; transform: none !important; }
+      .slide {
+        position: relative;
+        display: flex !important;
+        box-shadow: none;
+        border-radius: 0;
+        page-break-after: always;
+        break-after: page;
+      }
+      .nav-bar, .review-pin, .action-chooser, .comment-popover, .comments-drawer, .svg-editor, .toast { display: none !important; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="deck-viewport" id="viewport">
+    <div class="stage-sizer" id="sizer">
+      <div class="slide-stage" id="stage">
+      <!-- SLIDES_START -->
+      <section class="slide title-slide active">
+        <div>
+          <div class="eyebrow"><span class="pill pill-blue">Label</span></div>
+          <h1>Deck title,<br />on one or two lines</h1>
+          <div class="title-bar"></div>
+          <p class="title-question">One question or sentence that opens the talk.</p>
+          <div class="title-meta"><span>Occasion</span><span>·</span><span>Date</span></div>
+        </div>
+        <aside class="notes">What you want to say on slide 1.</aside>
+      </section>
+
+      <section class="slide">
+        <div><div class="eyebrow">Elements</div><h2>Text and cards</h2></div>
+        <div class="slide-body">
+          <div class="stack">
+            <div class="grid-3">
+              <div class="card card-blue">
+                <h3>Blue card</h3>
+                <ul class="clean">
+                  <li>A point, with the <strong>key words</strong> in bold.</li>
+                  <li>At most three or four points.</li>
+                </ul>
+              </div>
+              <div class="card card-green">
+                <h3>Green card</h3>
+                <ul class="clean">
+                  <li>The counterpart to the blue card.</li>
+                  <li>Bullets take its color.</li>
+                </ul>
+              </div>
+              <div class="card">
+                <h3>Gray card</h3>
+                <ul class="clean">
+                  <li>Neutral content.</li>
+                  <li>Neither side of a comparison.</li>
+                </ul>
+              </div>
+            </div>
+            <div class="grid-3">
+              <div class="card card-white top-blue card-compact">
+                <div class="pill pill-blue">Pill</div>
+                <p>White card, blue accent.</p>
+              </div>
+              <div class="card card-white top-green card-compact">
+                <div class="pill pill-green">Pill</div>
+                <p>White card, green accent.</p>
+              </div>
+              <div class="card card-amber card-compact">
+                <h3>Amber card</h3>
+                <ul class="clean">
+                  <li><strong>Caveat:</strong> what to read with care.</li>
+                </ul>
+              </div>
+            </div>
+            <div class="bridge-banner"><p><strong>Banner:</strong> one sentence that ties the slide together.</p></div>
+          </div>
+        </div>
+        <div class="slide-footer"><span>Project name</span><span></span></div>
+        <aside class="notes">What you want to say on slide 2.</aside>
+      </section>
+
+      <section class="slide">
+        <div><div class="eyebrow">Elements</div><h2>Numbers, tables and steps</h2></div>
+        <div class="slide-body">
+          <div class="grid-2">
+            <div class="stack">
+              <div>
+                <div class="use">Stat tiles: the key counts</div>
+                <div class="stats stats-3">
+                  <div class="stat"><div class="stat-num muted">00</div><div class="stat-label">baseline</div></div>
+                  <div class="stat"><div class="stat-num">00</div><div class="stat-label">main value</div></div>
+                  <div class="stat"><div class="stat-num green">00</div><div class="stat-label">counterpart</div></div>
+                </div>
+              </div>
+              <div>
+                <div class="use">Table: several values per case</div>
+                <table class="bench-table">
+                  <thead>
+                    <tr><th>Table</th><th>Column 1</th><th>Column 2</th><th>Column 3</th></tr>
+                  </thead>
+                  <tbody>
+                    <tr><td>Row 1</td><td class="tag-gen">main value</td><td class="tag-ref">reference</td><td class="tag-muted">not measured</td></tr>
+                    <tr><td>Row 2</td><td class="tag-gen">main value</td><td class="tag-ref">reference</td><td class="tag-muted">not measured</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            <div class="stack">
+              <div>
+                <div class="use">Rows with badges: a status per item</div>
+                <div class="card card-compact">
+                  <div class="criterion"><p><strong>First item</strong><br /><span class="muted">short detail</span></p><span class="badge blue">Done</span></div>
+                  <div class="criterion">
+                    <p><strong>Second item</strong><br /><span class="muted">short detail</span></p>
+                    <span class="badge amber">In progress</span>
+                  </div>
+                  <div class="criterion"><p><strong>Third item</strong><br /><span class="muted">short detail</span></p><span class="badge">Open</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div style="margin-top: 16px;">
+            <div>
+              <div class="use">Numbered cards: steps in order</div>
+              <div class="grid-3">
+                <div class="card card-blue card-compact">
+                  <div class="step-num blue">1</div>
+                  <h3>Step name</h3>
+                  <p>What happens in it.</p>
+                </div>
+                <div class="card card-green card-compact">
+                  <div class="step-num green">2</div>
+                  <h3>Step name</h3>
+                  <p>What happens in it.</p>
+                </div>
+                <div class="card card-blue card-compact">
+                  <div class="step-num blue">3</div>
+                  <h3>Step name</h3>
+                  <p>What happens in it.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="slide-footer"><span>Project name</span><span></span></div>
+        <aside class="notes">What you want to say on slide 3.</aside>
+      </section>
+
+      <section class="slide">
+        <div><div class="eyebrow">Elements</div><h2>Charts</h2></div>
+        <div class="slide-body">
+          <div class="stack">
+            <div class="grid-2 grid-tight">
+              <div class="illustrative-box">
+                <div class="illustrative-header">
+                  <div class="illustrative-title">Compare two series</div>
+                  <div class="legend"><span><i></i><span>Baseline</span></span><span><i class="blue"></i><span>Ours</span></span></div>
+                </div>
+                <svg class="responsive-svg" viewBox="0 0 500 162" aria-label="Grouped bar chart, example data">
+                  <line x1="90" y1="4" x2="90" y2="140" stroke="#e2e8f0" />
+                  <text class="s" x="90" y="157" text-anchor="middle">0</text>
+                  <line x1="210" y1="4" x2="210" y2="140" stroke="#e2e8f0" />
+                  <text class="s" x="210" y="157" text-anchor="middle">5</text>
+                  <line x1="330" y1="4" x2="330" y2="140" stroke="#e2e8f0" />
+                  <text class="s" x="330" y="157" text-anchor="middle">10</text>
+                  <line x1="450" y1="4" x2="450" y2="140" stroke="#e2e8f0" />
+                  <text class="s" x="450" y="157" text-anchor="middle">15</text>
+                  <text class="b" x="80" y="29" text-anchor="end">Group 1</text>
+                  <rect x="90" y="8" width="168" height="15" rx="3" fill="#94a3b8" />
+                  <text class="s" x="266" y="20">7</text>
+                  <rect x="90" y="25" width="336" height="15" rx="3" fill="#1d5aa6" />
+                  <text class="b" x="434" y="37">14</text>
+                  <text class="b" x="80" y="75" text-anchor="end">Group 2</text>
+                  <rect x="90" y="54" width="288" height="15" rx="3" fill="#94a3b8" />
+                  <text class="s" x="386" y="66">12</text>
+                  <rect x="90" y="71" width="336" height="15" rx="3" fill="#1d5aa6" />
+                  <text class="b" x="434" y="83">14</text>
+                  <text class="b" x="80" y="121" text-anchor="end">Group 3</text>
+                  <rect x="90" y="100" width="240" height="15" rx="3" fill="#94a3b8" />
+                  <text class="s" x="338" y="112">10</text>
+                  <rect x="90" y="117" width="360" height="15" rx="3" fill="#1d5aa6" />
+                  <text class="b" x="458" y="129">15</text>
+                </svg>
+              </div>
+              <div class="illustrative-box">
+                <div class="illustrative-header">
+                  <div class="illustrative-title">Show shares of a whole</div>
+                  <div class="legend"><span><i class="green"></i><span>Option A</span></span><span><i class="blue"></i><span>Option B</span></span></div>
+                </div>
+                <svg class="responsive-svg" viewBox="0 0 500 140" aria-label="Split bar chart, example data">
+                  <text class="b" x="0" y="26.0">Level 1</text>
+                  <rect x="90" y="4.0" width="278.0" height="32" rx="4" fill="#1d7a4c" />
+                  <text class="w" x="230.0" y="25.0" text-anchor="middle">7</text>
+                  <rect x="370.0" y="4.0" width="120.0" height="32" rx="4" fill="#1d5aa6" />
+                  <text class="w" x="430.0" y="25.0" text-anchor="middle">3</text>
+                  <text class="b" x="0" y="72.4">Level 2</text>
+                  <rect x="90" y="50.400000000000006" width="198.0" height="32" rx="4" fill="#1d7a4c" />
+                  <text class="w" x="190.0" y="71.4" text-anchor="middle">5</text>
+                  <rect x="290.0" y="50.400000000000006" width="200.0" height="32" rx="4" fill="#1d5aa6" />
+                  <text class="w" x="390.0" y="71.4" text-anchor="middle">5</text>
+                  <text class="b" x="0" y="118.80000000000001">Level 3</text>
+                  <rect x="90" y="96.80000000000001" width="158.0" height="32" rx="4" fill="#1d7a4c" />
+                  <text class="w" x="170.0" y="117.80000000000001" text-anchor="middle">4</text>
+                  <rect x="250.0" y="96.80000000000001" width="240.0" height="32" rx="4" fill="#1d5aa6" />
+                  <text class="w" x="370.0" y="117.80000000000001" text-anchor="middle">6</text>
+                </svg>
+              </div>
+            </div>
+            <div class="grid-2 grid-tight">
+              <div class="illustrative-box">
+                <div class="illustrative-header">
+                  <div class="illustrative-title">Compare single values</div>
+                  <div class="legend"><span><i class="green"></i><span>Reference</span></span><span><i class="blue"></i><span>Result</span></span></div>
+                </div>
+                <svg class="responsive-svg" viewBox="0 0 500 140" aria-label="Horizontal bar chart, example data">
+                  <text x="110" y="19" text-anchor="end">Reference 1</text>
+                  <rect x="120" y="4" width="296" height="20" rx="3" fill="#1d7a4c" />
+                  <text class="b" x="426" y="19">74%</text>
+                  <text x="110" y="53" text-anchor="end">Reference 2</text>
+                  <rect x="120" y="38" width="220" height="20" rx="3" fill="#1d7a4c" />
+                  <text class="b" x="350" y="53">55%</text>
+                  <text x="110" y="87" text-anchor="end">Result 1</text>
+                  <rect x="120" y="72" width="184" height="20" rx="3" fill="#1d5aa6" />
+                  <text class="b" x="314" y="87">46%</text>
+                  <text x="110" y="121" text-anchor="end">Result 2</text>
+                  <rect x="120" y="106" width="48" height="20" rx="3" fill="#1d5aa6" />
+                  <text class="b" x="178" y="121">12%</text>
+                </svg>
+              </div>
+              <div class="illustrative-box">
+                <div class="illustrative-header">
+                  <div class="illustrative-title">Place items on two scales</div>
+                  <span class="illustrative-tag">Rough estimates</span>
+                </div>
+                <svg class="responsive-svg" viewBox="0 0 500 140" aria-label="Scatter plot, example positions">
+                  <line x1="70" y1="4" x2="70" y2="118" stroke="#64748b" stroke-width="2" />
+                  <line x1="70" y1="118" x2="500" y2="118" stroke="#64748b" stroke-width="2" />
+                  <line x1="285.0" y1="4" x2="285.0" y2="118" stroke="#dce3ec" stroke-dasharray="6 5" />
+                  <line x1="70" y1="59.0" x2="500" y2="59.0" stroke="#dce3ec" stroke-dasharray="6 5" />
+                  <text class="s" x="70" y="136">low</text>
+                  <text class="b" x="285.0" y="136" text-anchor="middle">Horizontal axis</text>
+                  <text class="s" x="500" y="136" text-anchor="end">high</text>
+                  <text class="s" x="62" y="16" text-anchor="end">high</text>
+                  <text class="s" x="62" y="118" text-anchor="end">low</text>
+                  <text class="b" x="20" y="59.0" text-anchor="middle" transform="rotate(-90 20 59.0)">Vertical axis</text>
+                  <circle cx="306.5" cy="29.5" r="9" fill="#1d5aa6" />
+                  <text class="b" x="322.5" y="34.5">First kind</text>
+                  <polygon points="121.6,38.559999999999995 132.6,49.559999999999995 121.6,60.559999999999995 110.6,49.559999999999995" fill="#1d7a4c" />
+                  <text class="b" x="137.6" y="54.559999999999995">Second kind</text>
+                  <rect x="328.6" y="80.5" width="16" height="16" rx="2" fill="#64748b" />
+                  <text class="b" x="352.6" y="93.5">Third kind</text>
+                </svg>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="slide-footer"><span>Project name</span><span></span></div>
+        <aside class="notes">What you want to say on slide 4.</aside>
+      </section>
+
+      <section class="slide">
+        <div><div class="eyebrow">Elements</div><h2>Diagrams and screenshots</h2></div>
+        <div class="slide-body">
+          <div class="grid-screenshot">
+            <div class="phone-frame"><div class="screenshot-slot">Screenshot of the real system</div></div>
+            <div class="stack">
+              <div>
+                <div class="use">Flow diagram: one color per kind of step</div>
+                <div class="illustrative-box">
+                  <svg class="responsive-svg" viewBox="0 0 800 72" aria-label="Flow diagram">
+                    <defs><marker id="arrow-1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#64748b" /></marker></defs>
+                    <rect x="4.0" y="4" width="157.5" height="64" rx="10" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.8"  />
+                    <text class="b" x="82.75" y="32" text-anchor="middle">Start</text>
+                    <text class="s" x="82.75" y="52" text-anchor="middle">what is given</text>
+                    <path d="M161.5 36 H213.5" fill="none" stroke="#64748b" stroke-width="1.8" marker-end="url(#arrow-1)" />
+                    <rect x="215.5" y="4" width="157.5" height="64" rx="10" fill="#eaf2fc" stroke="#1d5aa6" stroke-width="1.8"  />
+                    <text class="b" x="294.25" y="32" text-anchor="middle">Main step</text>
+                    <text class="s" x="294.25" y="52" text-anchor="middle">blue</text>
+                    <path d="M373.0 36 H425.0" fill="none" stroke="#64748b" stroke-width="1.8" marker-end="url(#arrow-1)" />
+                    <rect x="427.0" y="4" width="157.5" height="64" rx="10" fill="#eaf6ef" stroke="#1d7a4c" stroke-width="1.8"  />
+                    <text class="b" x="505.75" y="32" text-anchor="middle">Check</text>
+                    <text class="s" x="505.75" y="52" text-anchor="middle">green</text>
+                    <path d="M584.5 36 H636.5" fill="none" stroke="#64748b" stroke-width="1.8" marker-end="url(#arrow-1)" />
+                    <rect x="638.5" y="4" width="157.5" height="64" rx="10" fill="#ffffff" stroke="#1d5aa6" stroke-width="1.8" stroke-dasharray="6 4" />
+                    <text class="b" x="717.25" y="32" text-anchor="middle">Optional step</text>
+                    <text class="s" x="717.25" y="52" text-anchor="middle">dashed outline</text>
+                  </svg>
+                </div>
+              </div>
+              <div>
+                <div class="use">Text beside a figure</div>
+                <div class="card card-blue">
+                  <h3>What to notice</h3>
+                  <ul class="clean">
+                    <li>Point at one or two things in the figure.</li>
+                    <li>Real screenshots in the frame; a tag marks illustrative figures.</li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="slide-footer"><span>Project name</span><span></span></div>
+        <aside class="notes">What you want to say on slide 5.</aside>
+      </section>
+
+      <!-- SLIDES_END -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Minimal floating & movable navigation controls -->
+  <nav class="nav-bar" id="navBar" aria-label="Slide navigation">
+    <span class="drag-handle" title="Drag to move" aria-hidden="true">⋮⋮</span>
+    <button class="nav-btn" id="prevBtn" type="button" aria-label="Previous slide">←</button>
+    <span class="nav-counter" id="counter"></span>
+    <button class="nav-btn" id="nextBtn" type="button" aria-label="Next slide">→</button>
+    <span class="bar-sep"></span>
+    <span class="changes" id="changes" hidden><button class="nav-btn" id="drawerBtn" type="button" title="Show comments and edits"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-8 8H4l2-3.5A8 8 0 1 1 21 12z"/></svg><span id="changeCount">0</span></button><button class="nav-btn" id="copyBtn" type="button" title="Copy changes (C)"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg><span class="lbl">Copy</span></button><button class="nav-btn" id="saveBtn" type="button" title="Save to file (Ctrl/Cmd+S)" hidden><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h11l5 5v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8V3M7 21v-7h10v7"/></svg><span class="lbl">Save</span></button></span>
+    <button class="nav-btn" id="eyeBtn" type="button" title="View only (V)" aria-label="View only" aria-pressed="false"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span class="lbl">View</span></button>
+    <button class="nav-btn" id="fullBtn" type="button" title="Fullscreen (F)" aria-label="Fullscreen" aria-pressed="false"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5"/></svg><span class="lbl">Fullscreen</span></button>
+    <span class="bar-sep"></span>
+    <button class="nav-btn" id="notesBtn" type="button" title="Open notes (N)"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 14h10M7 17h6"/></svg><span class="lbl">Notes</span></button>
+    <button class="nav-btn present" id="presentBtn" type="button" title="Present with notes (P)"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg><span class="lbl">Present</span></button>
+  </nav>
+
+  <div class="start-hint">Rearrange the windows, then click the slide to start</div>
+
+  <input class="svg-editor" id="svgEditor" type="text" aria-label="Edit figure text" />
+
+  <!-- Floating Edit | Comment chooser for text elements -->
+  <div class="action-chooser" id="actionChooser" role="menu">
+    <button type="button" id="chooseEditBtn">✏️ Edit</button>
+    <span class="sep"></span>
+    <button type="button" id="chooseCommentBtn">💬 Comment</button>
+    <span class="sep"></span>
+    <button type="button" id="chooseRemoveBtn" title="Remove (Delete key)">🗑 Remove</button>
+  </div>
+
+  <!-- Anchored comment popover -->
+  <div class="comment-popover" id="commentPopover" role="dialog" aria-label="Add comment">
+    <div class="cp-head">
+      <span id="cpTitle">Comment · Slide 1</span>
+      <button type="button" class="drawer-del" id="cpCloseBtn" aria-label="Close">✕</button>
+    </div>
+    <div class="cp-quote" id="cpQuote"></div>
+    <textarea class="cp-input" id="cpInput" placeholder="Write your comment for review..."></textarea>
+    <div class="cp-actions">
+      <button type="button" class="r-btn danger" id="cpDeleteBtn" style="display: none;">Delete</button>
+      <div class="cp-actions-right">
+        <button type="button" class="r-btn" id="cpCancelBtn">Cancel</button>
+        <button type="button" class="r-btn blue" id="cpSaveBtn">Add comment</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Comments drawer -->
+  <aside class="comments-drawer" id="commentsDrawer" aria-label="All changes">
+    <div class="drawer-head">
+      <span id="drawerTitle">Changes (0)</span>
+      <div class="drawer-actions">
+        <button type="button" class="r-btn green" id="drawerCopyBtn">Copy</button>
+        <button type="button" class="r-btn" id="clearBtn">Clear all</button>
+        <button type="button" class="r-btn" id="drawerCloseBtn">Close</button>
+      </div>
+    </div>
+    <div class="drawer-list" id="drawerList"></div>
+  </aside>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      const DECK_NAME = (window.location.pathname.split('/').pop() || 'deck.html');
+      const STORAGE_COMMENTS = 'deck-comments:' + window.location.pathname;
+      const STORAGE_EDITS = 'deck-edits:' + window.location.pathname;
+
+      const TEXT_SELECTOR = 'h1, h2, h3, p, li, td, th, .stat-num, .stat-label, .eyebrow, .illustrative-title';
+      const BLOCK_SELECTOR = '.card, .stat, .criterion'; // selected by clicking their empty area
+      const FIGURE_SELECTOR = '.illustrative-box, .phone-frame, table.bench-table, .bridge-banner';
+
+      const slides = Array.from(document.querySelectorAll('.slide'));
+      let savedSlides = document.getElementById('stage').innerHTML; // as in the file, before this script changes it
+      let sourceIndex = indexSource();
+      const viewport = document.getElementById('viewport');
+      const sizer = document.getElementById('sizer');
+      const stage = document.getElementById('stage');
+      const navBar = document.getElementById('navBar');
+      const drawerBtn = document.getElementById('drawerBtn');
+      const copyBtn = document.getElementById('copyBtn');
+      const prevBtn = document.getElementById('prevBtn');
+      const nextBtn = document.getElementById('nextBtn');
+      const counter = document.getElementById('counter');
+
+      const svgEditor = document.getElementById('svgEditor');
+      const actionChooser = document.getElementById('actionChooser');
+      const chooseEditBtn = document.getElementById('chooseEditBtn');
+      const chooseCommentBtn = document.getElementById('chooseCommentBtn');
+      const chooseRemoveBtn = document.getElementById('chooseRemoveBtn');
+
+      const commentPopover = document.getElementById('commentPopover');
+      const cpTitle = document.getElementById('cpTitle');
+      const cpQuote = document.getElementById('cpQuote');
+      const cpInput = document.getElementById('cpInput');
+      const cpCloseBtn = document.getElementById('cpCloseBtn');
+      const cpCancelBtn = document.getElementById('cpCancelBtn');
+      const cpDeleteBtn = document.getElementById('cpDeleteBtn');
+      const cpSaveBtn = document.getElementById('cpSaveBtn');
+
+      const commentsDrawer = document.getElementById('commentsDrawer');
+      const drawerTitle = document.getElementById('drawerTitle');
+      const drawerList = document.getElementById('drawerList');
+      const drawerCloseBtn = document.getElementById('drawerCloseBtn');
+      const drawerCopyBtn = document.getElementById('drawerCopyBtn');
+      const toastEl = document.getElementById('toast');
+
+      // Slide numbers in the footers follow the order of the slides
+      slides.forEach((slide, i) => {
+        const num = slide.querySelector('.slide-footer span:last-child');
+        if (num) num.textContent = (i + 1) + ' / ' + slides.length;
+      });
+
+      let index = 0;
+      let userZoom = 1;
+      let reviewMode = false;
+      let selectedEl = null;
+      let editingEl = null;
+      let editingCommentIdx = -1;
+      let comments = [];
+      let textEdits = {}; // targetId -> { slide, before, after }
+      let toastTimer = null;
+
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2400);
+      }
+
+      // Assign stable deterministic target IDs to reviewable elements
+      function tagReviewTargets() {
+        slides.forEach((slide, sIdx) => {
+          let notes = slide.querySelector('.notes');
+          if (!notes) {
+            notes = document.createElement('aside');
+            notes.className = 'notes';
+            slide.appendChild(notes);
+          }
+          notes.setAttribute('data-review-target', 's' + (sIdx + 1) + '-notes');
+          notes.setAttribute('data-review-kind', 'notes');
+          let figIdx = 0;
+          slide.querySelectorAll(FIGURE_SELECTOR).forEach((el) => {
+            el.setAttribute('data-review-target', 's' + (sIdx + 1) + '-fig-' + (++figIdx));
+            el.setAttribute('data-review-kind', 'figure');
+          });
+          let blockIdx = 0;
+          slide.querySelectorAll(BLOCK_SELECTOR).forEach((el) => {
+            el.setAttribute('data-review-target', 's' + (sIdx + 1) + '-blk-' + (++blockIdx));
+            el.setAttribute('data-review-kind', 'block');
+          });
+          let txtIdx = 0;
+          slide.querySelectorAll(TEXT_SELECTOR).forEach((el) => {
+            if (el.closest('.slide-footer')) return;
+            if (el.hasAttribute('data-review-target')) return;
+            el.setAttribute('data-review-target', 's' + (sIdx + 1) + '-txt-' + (++txtIdx));
+            el.setAttribute('data-review-kind', 'text');
+          });
+          // Text the selector misses: badges, legends and other bare labels
+          let lblIdx = 0;
+          slide.querySelectorAll('*').forEach((el) => {
+            if (el.closest('svg, .slide-footer, .notes, [data-review-kind="text"]')) return;
+            if (el.hasAttribute('data-review-target') || el.querySelector('[data-review-kind="text"]')) return;
+            if (!Array.from(el.childNodes).some((n) => n.nodeType === Node.TEXT_NODE && n.textContent.trim())) return;
+            el.setAttribute('data-review-target', 's' + (sIdx + 1) + '-lbl-' + (++lblIdx));
+            el.setAttribute('data-review-kind', 'text');
+          });
+          let svgIdx = 0;
+          slide.querySelectorAll('svg text').forEach((el) => {
+            el.setAttribute('data-review-target', 's' + (sIdx + 1) + '-svg-' + (++svgIdx));
+            el.setAttribute('data-review-kind', 'text');
+          });
+        });
+      }
+
+      // Copy of an element without its comment pin
+      function cleanClone(el) {
+        const clone = el.cloneNode(true);
+        clone.querySelectorAll('.review-pin').forEach((p) => p.remove());
+        return clone;
+      }
+
+      function textOf(el) {
+        const clone = cleanClone(el);
+        clone.querySelectorAll('br').forEach((br) => br.replaceWith(' '));
+        return (clone.textContent || '').replace(/\s+/g, ' ').trim();
+      }
+
+      function elementLabel(el) {
+        if (!el) return '';
+        const kind = el.getAttribute('data-review-kind');
+        if (kind === 'block') return unitName(el) + ': ' + unitText(el);
+        if (kind === 'figure') {
+          const title = el.querySelector('.illustrative-title, img, svg');
+          if (title && title.classList && title.classList.contains('illustrative-title')) {
+            return 'Figure: ' + title.textContent.trim();
+          }
+          if (el.matches('table')) return 'Table';
+          if (el.matches('.phone-frame')) return 'Figure: app screenshot';
+          if (el.matches('.bridge-banner')) return 'Figure: banner';
+          return 'Figure';
+        }
+        const raw = textOf(el);
+        return raw.length > 90 ? raw.slice(0, 87) + '…' : raw;
+      }
+
+      function readHash() {
+        const match = window.location.hash.match(/^#(\d+)$/);
+        if (match) {
+          const n = parseInt(match[1], 10) - 1;
+          if (n >= 0 && n < slides.length) return n;
+        }
+        return 0;
+      }
+
+      function closePopovers() {
+        actionChooser.classList.remove('open');
+        commentPopover.classList.remove('open');
+        stage.querySelectorAll('.will-remove').forEach((el) => el.classList.remove('will-remove'));
+        editingCommentIdx = -1;
+        if (selectedEl) {
+          selectedEl.classList.remove('is-selected');
+          selectedEl = null;
+        }
+      }
+
+      function saveTextEdits() {
+        try { localStorage.setItem(STORAGE_EDITS, JSON.stringify(textEdits)); } catch (_) {}
+      }
+
+      function stopEditing() {
+        if (!editingEl) return;
+        const el = editingEl;
+        const isSvg = el instanceof SVGElement;
+        editingEl = null;
+        if (isSvg) {
+          svgEditor.style.display = 'none';
+          svgEditor.blur();
+          const value = svgEditor.value.trim();
+          if (value) el.textContent = value;
+        } else {
+          el.removeAttribute('contenteditable');
+          el.blur();
+          // An emptied element could not be clicked again, so keep what it had
+          if (!textOf(el)) el.innerHTML = el.getAttribute('data-start-html');
+        }
+        el.classList.remove('is-editing');
+        const id = el.getAttribute('data-review-target');
+        const before = el.getAttribute('data-orig-text') || '';
+        const after = textOf(el);
+        if (after !== before) {
+          const slideNum = slides.indexOf(el.closest('.slide')) + 1;
+          textEdits[id] = { slide: slideNum, before, after, html: isSvg ? '' : cleanClone(el).innerHTML };
+          showToast('Edit saved');
+        } else {
+          delete textEdits[id];
+        }
+        saveTextEdits();
+        // Updates the change count, and restores a pin that editing removed
+        renderPinsAndDrawer();
+      }
+
+      // Keep the deck's own version of an element, for the report and for Undo
+      function rememberOriginal(el) {
+        if (el.hasAttribute('data-orig-text')) return;
+        el.setAttribute('data-orig-text', textOf(el));
+        el.setAttribute('data-orig-html', cleanClone(el).innerHTML);
+      }
+
+      // ---- Remove: hidden until saved, so it can be undone ----
+      // A removal is recorded under the element's place in the file, as tag name and position
+      const removalId = (el) => { const at = sourceIndex.get(el); return at && 'rm-' + at.tag + '-' + at.n; };
+      function elementFor(id) {
+        const m = id.match(/^rm-(.+)-(\d+)$/);
+        if (!m) return stage.querySelector('[data-review-target="' + id + '"]');
+        for (const [el, at] of sourceIndex) if (at.tag === m[1] && at.n === Number(m[2])) return el;
+        return null;
+      }
+
+      // What disappears with an element, so that no half tile, broken table row or empty box stays behind
+      function removalUnit(el) {
+        if (el.matches('th')) return null; // a table needs its header; remove the table instead
+        let unit = el.closest('td') ? el.closest('tr') : el.matches('.stat-num, .stat-label') ? el.closest('.stat')
+          : el.matches('.criterion > p') ? el.parentElement : el;
+        const left = (box) => Array.from(box.childNodes).some((n) => n !== unit &&
+          (n.nodeType === 1 ? !n.matches('.is-removed, .review-pin') : n.nodeType === 3 && n.textContent.trim()));
+        while (!unit.parentElement.matches('.slide, .slide-body, .slide > div') && !left(unit.parentElement)) unit = unit.parentElement;
+        return unit;
+      }
+      function unitName(el) {
+        const names = { '.stat': 'tile', 'tr, .criterion': 'row', '.card': 'card', '.bridge-banner': 'banner', table: 'table',
+          '.illustrative-box, .phone-frame': 'figure', 'ul, ol': 'list', li: 'point', 'svg text': 'label', 'h1, h2, h3': 'heading', p: 'text' };
+        const hit = Object.keys(names).find((s) => el.matches(s));
+        return hit ? names[hit] : el.matches('div:has(*)') ? 'group' : 'text';
+      }
+      // Its words, with spaces between the parts
+      function unitText(el) {
+        const parts = Array.from(el.querySelectorAll('[data-review-kind="text"]')).map(textOf);
+        const raw = (parts.length ? parts.join(' · ') : textOf(el)) || 'no text';
+        return raw.length > 90 ? raw.slice(0, 87) + '…' : raw;
+      }
+      function removeElement(target) {
+        const unit = target && removalUnit(target);
+        const id = unit && removalId(unit);
+        if (!id || saving) return;
+        stopEditing();
+        closePopovers();
+        unit.classList.add('is-removed');
+        textEdits[id] = { slide: slides.indexOf(unit.closest('.slide')) + 1, removed: unitName(unit), label: unitText(unit), before: textOf(unit), after: '' };
+        saveTextEdits();
+        renderPinsAndDrawer();
+        refreshNotes();
+        showToast('Removed ' + unitName(unit) + ' · Ctrl/Cmd+Z to undo');
+      }
+      const insideRemoved = (el) => !!(el && el.parentElement && el.parentElement.closest('.is-removed'));
+
+      function undoEdit(id) {
+        stopEditing();
+        const el = elementFor(id);
+        if (textEdits[id] && textEdits[id].removed) {
+          if (el) el.classList.remove('is-removed');
+        } else if (el && el.hasAttribute('data-orig-html')) {
+          if (el instanceof SVGElement) el.textContent = el.getAttribute('data-orig-text');
+          else el.innerHTML = el.getAttribute('data-orig-html');
+        }
+        delete textEdits[id];
+        // A removed element around it is recognized by its text after a reload
+        Object.entries(textEdits).forEach(([rid, e]) => { if (e.removed && elementFor(rid).contains(el)) e.before = textOf(elementFor(rid)); });
+        saveTextEdits();
+        closePopovers();
+        renderPinsAndDrawer();
+        refreshNotes();
+        showToast('Undone');
+      }
+
+      // Put saved edits back after a reload; drop those the deck no longer matches
+      function restoreTextEdits() {
+        let saved = {};
+        try { saved = JSON.parse(localStorage.getItem(STORAGE_EDITS) || '{}') || {}; } catch (_) {}
+        const entries = Object.entries(saved);
+        // Removals last: they are recognized by their text, including edits made inside them
+        entries.filter(([, e]) => !e.removed).concat(entries.filter(([, e]) => e.removed)).forEach(([id, edit]) => {
+          const el = elementFor(id);
+          if (!el || textOf(el) !== edit.before) return;
+          if (edit.removed) {
+            el.classList.add('is-removed');
+            textEdits[id] = edit;
+            return;
+          }
+          rememberOriginal(el);
+          if (edit.html) el.innerHTML = edit.html;
+          else if (!el.childElementCount) el.textContent = edit.after; // older saves: keep bold text intact
+          textEdits[id] = edit;
+        });
+      }
+
+      function show(i) {
+        stopEditing();
+        closePopovers();
+        if (userZoom !== 1) {
+          userZoom = 1;
+          scaleStage();
+          viewport.scrollTo(0, 0);
+        }
+        index = Math.max(0, Math.min(slides.length - 1, i));
+        slides.forEach((s, idx) => s.classList.toggle('active', idx === index));
+        counter.textContent = (index + 1) + ' / ' + slides.length;
+        prevBtn.disabled = index === 0;
+        nextBtn.disabled = index === slides.length - 1;
+        history.replaceState(null, '', '#' + (index + 1));
+        refreshNotes();
+      }
+
+      function scaleStage() {
+        const style = getComputedStyle(viewport);
+        const padX = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+        const padY = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
+        const isShortLandscape = window.innerHeight <= 520;
+        const reserveBottom = isShortLandscape || document.body.classList.contains('filled') ? 0 : 56;
+        const availW = Math.max(200, viewport.clientWidth - padX);
+        const availH = Math.max(120, viewport.clientHeight - padY - reserveBottom);
+        const baseScale = Math.min(availW / 1280, availH / 720, document.body.classList.contains('filled') ? 9 : 1.25);
+        const scale = baseScale * userZoom;
+        sizer.style.width = Math.round(1280 * scale) + 'px';
+        sizer.style.height = Math.round(720 * scale) + 'px';
+        stage.style.transform = 'scale(' + scale + ')';
+      }
+
+      // Make the floating bar draggable with mouse or touch
+      function makeDraggable(bar) {
+        let dragging = false;
+        let startX = 0, startY = 0, origLeft = 0, origTop = 0;
+
+        function clampPosition() {
+          if (!bar.dataset.moved) return;
+          const rect = bar.getBoundingClientRect();
+          const left = Math.max(6, Math.min(window.innerWidth - rect.width - 6, rect.left));
+          const top = Math.max(6, Math.min(window.innerHeight - rect.height - 6, rect.top));
+          bar.style.left = Math.round(left) + 'px';
+          bar.style.top = Math.round(top) + 'px';
+        }
+
+        bar.addEventListener('pointerdown', (e) => {
+          if (e.target.closest('button')) return;
+          dragging = true;
+          const rect = bar.getBoundingClientRect();
+          bar.dataset.moved = '1';
+          bar.style.left = Math.round(rect.left) + 'px';
+          bar.style.top = Math.round(rect.top) + 'px';
+          bar.style.right = 'auto';
+          bar.style.bottom = 'auto';
+          bar.style.transform = 'none';
+          startX = e.clientX;
+          startY = e.clientY;
+          origLeft = rect.left;
+          origTop = rect.top;
+          bar.classList.add('is-dragging');
+          if (bar.setPointerCapture) bar.setPointerCapture(e.pointerId);
+          e.stopPropagation();
+        });
+
+        bar.addEventListener('pointermove', (e) => {
+          if (!dragging) return;
+          const rect = bar.getBoundingClientRect();
+          const nextLeft = Math.max(6, Math.min(window.innerWidth - rect.width - 6, origLeft + (e.clientX - startX)));
+          const nextTop = Math.max(6, Math.min(window.innerHeight - rect.height - 6, origTop + (e.clientY - startY)));
+          bar.style.left = Math.round(nextLeft) + 'px';
+          bar.style.top = Math.round(nextTop) + 'px';
+          e.preventDefault();
+          e.stopPropagation();
+        });
+
+        function endDrag(e) {
+          if (!dragging) return;
+          dragging = false;
+          bar.classList.remove('is-dragging');
+          if (bar.releasePointerCapture && e.pointerId !== undefined) {
+            try { bar.releasePointerCapture(e.pointerId); } catch (_) {}
+          }
+        }
+        bar.addEventListener('pointerup', endDrag);
+        bar.addEventListener('pointercancel', endDrag);
+        window.addEventListener('resize', clampPosition);
+      }
+
+      makeDraggable(navBar);
+
+      function setReviewMode(on) {
+        if (!on) {
+          stopEditing();
+          closePopovers();
+          commentsDrawer.classList.remove('open');
+        }
+        reviewMode = on;
+        document.body.classList.toggle('review-active', on);
+        updateScreen();
+        const eyeBtn = document.getElementById('eyeBtn');
+        eyeBtn.setAttribute('aria-pressed', String(!on));
+        scaleStage();
+      }
+
+      function renderPinsAndDrawer() {
+        // Clear existing pins
+        stage.querySelectorAll('.review-pin').forEach((p) => p.remove());
+        stage.querySelectorAll('.has-comment').forEach((el) => el.classList.remove('has-comment'));
+
+        const byTarget = new Map();
+        comments.forEach((c, i) => {
+          if (!byTarget.has(c.targetId)) byTarget.set(c.targetId, []);
+          byTarget.get(c.targetId).push({ ...c, num: i + 1 });
+        });
+
+        byTarget.forEach((list, targetId) => {
+          const el = stage.querySelector('[data-review-target="' + targetId + '"]');
+          if (!el) return;
+          el.classList.add('has-comment');
+          const pin = document.createElement('span');
+          pin.className = 'review-pin';
+          pin.textContent = list.length === 1 ? String(list[0].num) : list[0].num + '+' + (list.length - 1);
+          pin.title = list.map((x) => '#' + x.num + ': ' + x.comment).join('\n');
+          pin.contentEditable = 'false';
+          pin.addEventListener('click', (e) => {
+            e.stopPropagation();
+            stopEditing();
+            closePopovers();
+            selectedEl = el;
+            el.classList.add('is-selected');
+            openCommentPopover(el);
+          });
+          // An HTML pin cannot sit inside SVG, so it goes on the figure's corner.
+          // Pins sharing a corner (label and figure) sit side by side.
+          const host = el instanceof SVGElement ? el.closest('.illustrative-box') : el;
+          pin.style.right = (-12 + 28 * host.querySelectorAll(':scope > .review-pin').length) + 'px';
+          host.appendChild(pin);
+        });
+
+        const edits = Object.entries(textEdits);
+        const total = comments.length + edits.length;
+        document.getElementById('changes').hidden = !total;
+        document.getElementById('changeCount').textContent = total;
+        document.getElementById('clearBtn').hidden = !total;
+        document.getElementById('saveBtn').hidden = !edits.length || !canSave;
+        if (speaker && !speaker.closed) speaker.document.getElementById('save').hidden = !edits.length || !canSave;
+        drawerTitle.textContent = 'Changes (' + total + ')';
+
+        if (!total) {
+          drawerList.innerHTML = '<div style="font-size:13px;color:#64748b;padding:12px 4px;">No changes yet. Double-click text to edit it, or click an element to comment on it or remove it.</div>';
+          return;
+        }
+        drawerList.innerHTML = '';
+        comments.forEach((c, i) => {
+          const item = document.createElement('div');
+          item.className = 'drawer-item';
+          item.innerHTML =
+            '<div class="drawer-meta"><span>#' + (i + 1) + ' · Slide ' + c.slide + ' (' + c.kind + ')</span><button type="button" class="drawer-del" data-del="' + i + '">Delete</button></div>' +
+            '<div class="drawer-target"></div>' +
+            '<div class="drawer-text"></div>';
+          item.querySelector('.drawer-target').textContent = c.excerpt;
+          item.querySelector('.drawer-text').textContent = c.comment;
+          item.addEventListener('click', (e) => {
+            if (e.target.matches('[data-del]')) {
+              e.stopPropagation();
+              comments.splice(i, 1);
+              persistComments();
+              renderPinsAndDrawer();
+              showToast('Comment removed');
+              return;
+            }
+            show(c.slide - 1);
+            commentsDrawer.classList.remove('open');
+          });
+          drawerList.appendChild(item);
+        });
+        edits.forEach(([id, edit]) => {
+          const item = document.createElement('div');
+          item.className = 'drawer-item is-edit';
+          item.innerHTML =
+            '<div class="drawer-meta"><span>Slide ' + Number(edit.slide) + ' ' + (edit.removed ? '(removed)' : edit.notes ? '(notes)' : '(text edit)') + '</span><button type="button" class="drawer-del">Undo</button></div>' +
+            '<div class="drawer-target"></div>' +
+            '<div class="drawer-text"></div>';
+          item.querySelector('.drawer-target').textContent = edit.removed ? edit.label : edit.before;
+          item.querySelector('.drawer-text').textContent = edit.after;
+          item.addEventListener('click', (e) => {
+            if (e.target.closest('.drawer-del')) {
+              e.stopPropagation();
+              undoEdit(id);
+              return;
+            }
+            show(edit.slide - 1);
+            commentsDrawer.classList.remove('open');
+          });
+          drawerList.appendChild(item);
+        });
+      }
+
+      function persistComments() {
+        try { localStorage.setItem(STORAGE_COMMENTS, JSON.stringify(comments)); } catch (_) {}
+      }
+
+      // ---- Save: write text and notes edits into the deck's own HTML file ----
+      // The file is edited as text, one element at a time, so everything else in it stays as it was.
+
+      // Where each element sits in the file: its tag name, and its position among the tags of that name
+      function indexSource() {
+        const index = new Map(), seen = {};
+        document.getElementById('stage').querySelectorAll('*').forEach((el) => {
+          if (el.closest('.review-pin')) return;
+          const tag = el.tagName.toLowerCase();
+          seen[tag] = (seen[tag] || 0) + 1;
+          index.set(el, { tag, n: seen[tag] - 1 });
+        });
+        return index;
+      }
+
+      // Start and end of the content of the n-th <tag> between the slide markers, or null
+      function findInSource(src, tag, n) {
+        const from = src.indexOf('<!-- SLIDES_' + 'START -->'), to = src.indexOf('<!-- SLIDES_' + 'END -->');
+        if (from < 0 || to < from) return null;
+        const re = new RegExp('<!--[\\s\\S]*?-->|<(/?)' + tag + '(?=[\\s/>])(?:"[^"]*"|\'[^\']*\'|[^>"\'])*>', 'gi');
+        re.lastIndex = from;
+        let count = -1, depth = 0, start = -1, outerStart = -1, m;
+        while ((m = re.exec(src)) && m.index < to) {
+          if (m[0].startsWith('<!--')) continue;
+          if (m[1]) {
+            if (start >= 0 && --depth === 0) return { start, end: m.index, outerStart, outerEnd: re.lastIndex };
+          } else if (start >= 0) {
+            depth++;
+          } else if (++count === n) {
+            outerStart = m.index;
+            start = re.lastIndex;
+            depth = 1;
+          }
+        }
+        return null;
+      }
+
+      const escapeText = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+      // Content of an edited element as it should stand in the file, without what this script added
+      function contentForFile(el) {
+        if (el instanceof SVGElement || el.classList.contains('notes')) return escapeText(el.textContent.trim());
+        const clone = cleanClone(el);
+        clone.querySelectorAll('*').forEach((c) => {
+          Array.from(c.attributes).forEach((a) => { if (/^data-(review|orig|start)-/.test(a.name)) c.removeAttribute(a.name); });
+        });
+        let html = clone.innerHTML;
+        // Typing leaves stray non-breaking spaces; keep them only where the deck uses them
+        if (!(el.getAttribute('data-orig-html') || '').includes('&nbsp;')) html = html.replace(/&nbsp;/g, ' ');
+        return html.replace(/<br>/g, '<br />').trim();
+      }
+
+      const slidesIn = (src) => {
+        const el = new DOMParser().parseFromString(src, 'text/html').getElementById('stage');
+        return el ? el.innerHTML : null;
+      };
+
+      // The file's text with all edits in it. Throws rather than guess.
+      function applyEdits(src) {
+        if (slidesIn(src) !== savedSlides) throw new Error('The file has changed since you opened it. Reload the deck, then save.');
+        const ids = Object.keys(textEdits).filter((id) => !insideRemoved(elementFor(id)));
+        const changes = ids.map((id) => {
+          const el = elementFor(id);
+          const at = el && sourceIndex.get(el);
+          if (at) {
+            const range = findInSource(src, at.tag, at.n);
+            if (!range) throw new Error('Could not find an edited text in the file. Nothing was saved.');
+            if (textEdits[id].removed) {
+              // With its line, when nothing else is on it
+              const before = src.slice(0, range.outerStart).match(/\n[ \t]*$/), after = src.slice(range.outerEnd).match(/^[ \t]*(?=\n)/);
+              const whole = before && after;
+              return { start: range.outerStart - (whole ? before[0].length : 0), end: range.outerEnd + (whole ? after[0].length : 0), text: '' };
+            }
+            return { start: range.start, end: range.end, text: contentForFile(el) };
+          }
+          // Notes added to a slide that had none in the file
+          const slide = el && sourceIndex.get(el.closest('.slide'));
+          const range = slide && findInSource(src, slide.tag, slide.n);
+          if (!range) throw new Error('Could not find an edited slide in the file. Nothing was saved.');
+          return { start: range.end, end: range.end, text: '  <aside class="notes">' + contentForFile(el) + '</aside>\n      ' };
+        });
+        changes.sort((a, b) => b.start - a.start);
+        changes.forEach((c) => { src = src.slice(0, c.start) + c.text + src.slice(c.end); });
+        return src;
+      }
+
+      // The browser asks for the file once; the choice is remembered in IndexedDB
+      const canSave = 'showOpenFilePicker' in window;
+      let fileHandle = null, saving = false;
+      function handleStore(mode, run) {
+        return new Promise((resolve) => {
+          try {
+            const open = indexedDB.open('deck-files', 1);
+            open.onupgradeneeded = () => open.result.createObjectStore('handles');
+            open.onerror = () => resolve(null);
+            open.onsuccess = () => {
+              try {
+                const req = run(open.result.transaction('handles', mode).objectStore('handles'));
+                req.onsuccess = () => resolve(req.result);
+                req.onerror = () => resolve(null);
+              } catch (_) { resolve(null); }
+            };
+          } catch (_) { resolve(null); }
+        });
+      }
+      if (canSave) handleStore('readonly', (s) => s.get(window.location.pathname)).then((h) => { fileHandle = fileHandle || h || null; });
+
+      async function pickFile() {
+        const name = decodeURIComponent(DECK_NAME);
+        showToast('Choose ' + name + ' to save into it');
+        const [handle] = await window.showOpenFilePicker({ id: 'deck', mode: 'readwrite', types: [{ description: 'Deck', accept: { 'text/html': ['.html'] } }] });
+        if (handle.name !== name) throw new Error('That is ' + handle.name + ', not ' + name + '. Nothing was saved.');
+        return handle;
+      }
+
+      // Returns what happened, to show in the deck and in the presenter window
+      async function saveInPlace() {
+        stopEditing();
+        if (!canSave || saving || !Object.keys(textEdits).length) return '';
+        saving = true;
+        let message;
+        try {
+          let handle = fileHandle || await pickFile();
+          if (await handle.requestPermission({ mode: 'readwrite' }) !== 'granted') throw new Error('No permission to write the file. Nothing was saved.');
+          let src;
+          try {
+            src = await (await handle.getFile()).text();
+          } catch (e) {
+            if (e.name === 'NotFoundError') fileHandle = null; // moved or renamed: ask again next time
+            throw e;
+          }
+          const out = applyEdits(src);
+          const ids = Object.keys(textEdits);
+          const written = {};
+          ids.forEach((id) => {
+            const el = elementFor(id);
+            written[id] = { after: textEdits[id].after, text: textOf(el), html: cleanClone(el).innerHTML };
+          });
+          const file = await handle.createWritable();
+          await file.write(out);
+          await file.close();
+          if (handle !== fileHandle) {
+            fileHandle = handle;
+            handleStore('readwrite', (s) => s.put(handle, window.location.pathname));
+          }
+          savedSlides = slidesIn(out);
+          ids.forEach((id) => {
+            const el = elementFor(id);
+            const now = textEdits[id] && textEdits[id].after;
+            if (now !== written[id].after) { // typed on while the file was being written: still to be saved
+              if (textEdits[id]) textEdits[id].before = written[id].text;
+              el.setAttribute('data-orig-text', written[id].text);
+              el.setAttribute('data-orig-html', written[id].html);
+              return;
+            }
+            el.removeAttribute('data-orig-text');
+            el.removeAttribute('data-orig-html');
+            delete textEdits[id];
+          });
+          dropRemoved();
+          sourceIndex = indexSource();
+          saveTextEdits();
+          renderPinsAndDrawer();
+          refreshNotes();
+          message = ids.length === 1 ? 'Change saved to the file' : ids.length + ' changes saved to the file';
+        } catch (e) {
+          message = e.name === 'AbortError' ? 'Not saved: no file chosen'
+            : e.name === 'SecurityError' ? 'Save once from the deck window first'
+            : e.name === 'NotFoundError' ? 'The file was moved. Save again to choose it.' : e.message;
+        }
+        saving = false;
+        showToast(message);
+        return message;
+      }
+
+      // Once saved, removed elements leave the page too. Target ids are positions, so comments
+      // and edits still open move to the new ones; a comment on a removed element stays in the list.
+      function dropRemoved() {
+        const removed = stage.querySelectorAll('.is-removed');
+        if (!removed.length) return;
+        const oldIds = new Map();
+        removed.forEach((el) => el.remove());
+        stage.querySelectorAll('[data-review-target]').forEach((el) => {
+          oldIds.set(el.getAttribute('data-review-target'), el);
+          el.removeAttribute('data-review-target');
+          el.removeAttribute('data-review-kind');
+        });
+        stage.querySelectorAll('.review-pin').forEach((pin) => pin.remove());
+        tagReviewTargets();
+        const newId = (id) => oldIds.has(id) ? oldIds.get(id).getAttribute('data-review-target') : '';
+        comments.forEach((c) => { c.targetId = newId(c.targetId); });
+        persistComments();
+        const open = Object.entries(textEdits);
+        textEdits = {};
+        open.forEach(([id, edit]) => { textEdits[newId(id) || id] = edit; });
+      }
+
+      // Paste as plain text, so no foreign formatting ends up in the file
+      stage.addEventListener('paste', (e) => {
+        if (!editingEl) return;
+        e.preventDefault();
+        document.execCommand('insertText', false, e.clipboardData.getData('text/plain').replace(/\s+/g, ' '));
+      });
+
+      function buildMarkdownReport() {
+        const lines = ['# Review feedback for `' + DECK_NAME + '`', ''];
+        if (comments.length) {
+          lines.push('## Comments');
+          comments.forEach((c, i) => {
+            lines.push((i + 1) + '. **Slide ' + c.slide + '** (' + c.kind + ': *"' + c.excerpt + '"*) — ' + c.comment);
+          });
+          lines.push('');
+        }
+        const live = Object.entries(textEdits).filter(([id]) => !insideRemoved(elementFor(id))).map(([, e]) => e);
+        const edits = live.filter((e) => !e.removed);
+        const removed = live.filter((e) => e.removed);
+        if (edits.length) {
+          lines.push('## Inline text edits');
+          edits.forEach((e, i) => {
+            lines.push((i + 1) + '. **Slide ' + e.slide + '**' + (e.notes ? ' (presenter notes)' : '') + ': "' + e.before + '" → "' + e.after + '"');
+          });
+          lines.push('');
+        }
+        if (removed.length) {
+          lines.push('## Remove');
+          removed.forEach((e, i) => {
+            lines.push((i + 1) + '. **Slide ' + e.slide + '**: the ' + e.removed + ' "' + e.label + '"');
+          });
+          lines.push('');
+        }
+        if (!comments.length && !live.length) {
+          lines.push('_No comments or text edits recorded yet._');
+        }
+        return lines.join('\n');
+      }
+
+      async function copyReport() {
+        stopEditing();
+        const text = buildMarkdownReport();
+        try {
+          await navigator.clipboard.writeText(text);
+          showToast('Copied. Paste it to your AI assistant');
+        } catch (_) {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          ta.remove();
+          showToast('Copied. Paste it to your AI assistant');
+        }
+      }
+
+      function positionNear(box, rect, preferAbove) {
+        box.classList.add('open');
+        const bw = box.offsetWidth || 260;
+        const bh = box.offsetHeight || 120;
+        let left = rect.left + rect.width / 2 - bw / 2;
+        left = Math.max(12, Math.min(window.innerWidth - bw - 12, left));
+        let top = preferAbove ? (rect.top - bh - 10) : (rect.bottom + 10);
+        if (top < 12) top = rect.bottom + 10;
+        if (top + bh > window.innerHeight - 12) top = Math.max(12, window.innerHeight - bh - 12);
+        box.style.left = Math.round(left) + 'px';
+        box.style.top = Math.round(top) + 'px';
+      }
+
+      function openCommentPopover(el) {
+        actionChooser.classList.remove('open');
+        const slideNum = slides.indexOf(el.closest('.slide')) + 1;
+        const targetId = el.getAttribute('data-review-target');
+        editingCommentIdx = comments.findIndex((c) => c.targetId === targetId);
+        cpQuote.textContent = elementLabel(el);
+        if (editingCommentIdx >= 0) {
+          cpTitle.textContent = 'Edit comment #' + (editingCommentIdx + 1) + ' · Slide ' + slideNum;
+          cpInput.value = comments[editingCommentIdx].comment;
+          cpSaveBtn.textContent = 'Update';
+          cpDeleteBtn.style.display = 'inline-block';
+        } else {
+          cpTitle.textContent = 'Comment · Slide ' + slideNum;
+          cpInput.value = '';
+          cpSaveBtn.textContent = 'Add comment';
+          cpDeleteBtn.style.display = 'none';
+        }
+        positionNear(commentPopover, el.getBoundingClientRect(), false);
+        setTimeout(() => {
+          cpInput.focus();
+          cpInput.setSelectionRange(cpInput.value.length, cpInput.value.length);
+        }, 20);
+      }
+
+      // Lay the input over an SVG label, matching its size and alignment
+      function openSvgEditor(el) {
+        const rect = el.getBoundingClientRect();
+        const style = getComputedStyle(el);
+        const fontSize = parseFloat(style.fontSize) * el.getScreenCTM().a;
+        const width = Math.max(rect.width + 48, 120);
+        const anchor = style.textAnchor;
+        const left = anchor === 'middle' ? rect.left + (rect.width - width) / 2
+          : anchor === 'end' ? rect.right - width + 6 : rect.left - 6;
+        svgEditor.value = el.textContent;
+        svgEditor.style.display = 'block';
+        svgEditor.style.fontSize = fontSize + 'px';
+        svgEditor.style.fontWeight = style.fontWeight;
+        svgEditor.style.textAlign = anchor === 'middle' ? 'center' : anchor === 'end' ? 'right' : 'left';
+        svgEditor.style.width = width + 'px';
+        svgEditor.style.left = left + 'px';
+        svgEditor.style.top = (rect.top + rect.height / 2 - svgEditor.offsetHeight / 2) + 'px';
+        svgEditor.focus();
+        svgEditor.setSelectionRange(svgEditor.value.length, svgEditor.value.length);
+      }
+
+      function startEditing(el) {
+        actionChooser.classList.remove('open');
+        commentPopover.classList.remove('open');
+        rememberOriginal(el);
+        el.classList.remove('is-selected');
+        el.classList.add('is-editing');
+        editingEl = el;
+        selectedEl = null;
+        if (el instanceof SVGElement) {
+          openSvgEditor(el);
+          return;
+        }
+        el.setAttribute('data-start-html', cleanClone(el).innerHTML);
+        el.setAttribute('contenteditable', 'true');
+        el.focus();
+      }
+
+      // A double-click selects the word under the pointer: leave only a caret there
+      function placeCaret(el, x, y) {
+        let range = null;
+        if (document.caretPositionFromPoint) {
+          const pos = document.caretPositionFromPoint(x, y);
+          if (pos) {
+            range = document.createRange();
+            range.setStart(pos.offsetNode, pos.offset);
+          }
+        } else if (document.caretRangeFromPoint) {
+          range = document.caretRangeFromPoint(x, y);
+        }
+        if (!range || !el.contains(range.startContainer)) {
+          range = document.createRange();
+          range.selectNodeContents(el);
+          range.collapse(false);
+        }
+        range.collapse(true);
+        getSelection().removeAllRanges();
+        getSelection().addRange(range);
+      }
+
+      stage.addEventListener('dblclick', (e) => {
+        if (!reviewMode || e.target.closest('.review-pin')) return;
+        const target = e.target.closest('[data-review-kind="text"]');
+        if (!target || target === editingEl) return; // inside the editor, select words as usual
+        stopEditing();
+        closePopovers();
+        startEditing(target);
+        if (!(target instanceof SVGElement)) placeCaret(target, e.clientX, e.clientY);
+      });
+
+      // Click handling inside slides when in Review mode
+      stage.addEventListener('click', (e) => {
+        if (!reviewMode) return;
+        if (e.target.closest('.review-pin')) return;
+        if (editingEl && editingEl.contains(e.target)) return;
+
+        const target = e.target.closest('[data-review-target]');
+        if (!target) {
+          stopEditing();
+          closePopovers();
+          return;
+        }
+        e.stopPropagation();
+        stopEditing();
+        closePopovers();
+
+        selectedEl = target;
+        target.classList.add('is-selected');
+        const kind = target.getAttribute('data-review-kind');
+        const targetId = target.getAttribute('data-review-target');
+        const hasExisting = comments.some((c) => c.targetId === targetId);
+        chooseEditBtn.hidden = chooseEditBtn.nextElementSibling.hidden = kind !== 'text';
+        chooseCommentBtn.textContent = hasExisting ? '💬 Edit comment' : '💬 Comment';
+        const unit = removalUnit(target);
+        chooseRemoveBtn.hidden = chooseRemoveBtn.previousElementSibling.hidden = !unit;
+        if (unit) chooseRemoveBtn.textContent = '🗑 Remove' + (unit === target ? '' : ' ' + unitName(unit));
+        positionNear(actionChooser, target.getBoundingClientRect(), true);
+      });
+
+      chooseEditBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (selectedEl) startEditing(selectedEl);
+      });
+
+      chooseCommentBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (selectedEl) openCommentPopover(selectedEl);
+      });
+
+      chooseRemoveBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        removeElement(selectedEl);
+      });
+      // Show what would go
+      const markRemoval = (on) => {
+        stage.querySelectorAll('.will-remove').forEach((el) => el.classList.remove('will-remove'));
+        const unit = on && selectedEl && removalUnit(selectedEl);
+        if (unit) unit.classList.add('will-remove');
+      };
+      chooseRemoveBtn.addEventListener('mouseenter', () => markRemoval(true));
+      chooseRemoveBtn.addEventListener('mouseleave', () => markRemoval(false));
+
+      function submitComment() {
+        const text = cpInput.value.trim();
+        if (!text || !selectedEl) return;
+        const slideNum = slides.indexOf(selectedEl.closest('.slide')) + 1;
+        if (editingCommentIdx >= 0 && comments[editingCommentIdx]) {
+          comments[editingCommentIdx].comment = text;
+          comments[editingCommentIdx].updatedAt = new Date().toISOString();
+          persistComments();
+          closePopovers();
+          renderPinsAndDrawer();
+          showToast('Comment updated');
+          return;
+        }
+        comments.push({
+          id: 'c-' + Date.now(),
+          slide: slideNum,
+          targetId: selectedEl.getAttribute('data-review-target'),
+          kind: selectedEl.getAttribute('data-review-kind') || 'element',
+          excerpt: elementLabel(selectedEl),
+          comment: text,
+          createdAt: new Date().toISOString()
+        });
+        persistComments();
+        closePopovers();
+        renderPinsAndDrawer();
+        showToast('Comment added');
+      }
+
+      cpDeleteBtn.addEventListener('click', () => {
+        if (editingCommentIdx < 0) return;
+        comments.splice(editingCommentIdx, 1);
+        persistComments();
+        closePopovers();
+        renderPinsAndDrawer();
+        showToast('Comment deleted');
+      });
+
+      cpSaveBtn.addEventListener('click', submitComment);
+      cpCancelBtn.addEventListener('click', closePopovers);
+      cpCloseBtn.addEventListener('click', closePopovers);
+      cpInput.addEventListener('keydown', (e) => {
+        if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+          e.preventDefault();
+          submitComment();
+        } else if (e.key === 'Escape') {
+          closePopovers();
+        }
+      });
+
+      document.addEventListener('click', (e) => {
+        if (!reviewMode) return;
+        if (actionChooser.contains(e.target) || commentPopover.contains(e.target) || commentsDrawer.contains(e.target) || e.target === svgEditor) return;
+        if (e.target.closest('#stage') || e.target.closest('#navBar')) return;
+        stopEditing();
+        closePopovers();
+      });
+
+
+      // ---- Presenter window: current slide, next slide, notes, timer ----
+      let speaker = null, startedAt = null, notesShown = -1; // notesShown: slide whose notes are in the window
+      const notesOf = (i) => slides[i].querySelector('.notes');
+      function setNotes(i, value) {
+        const el = notesOf(i), id = el.getAttribute('data-review-target');
+        rememberOriginal(el);
+        el.textContent = value;
+        const before = el.getAttribute('data-orig-text');
+        // Compared with line breaks, which matter in notes
+        if (escapeText(value.trim()) === el.getAttribute('data-orig-html').trim()) delete textEdits[id];
+        else textEdits[id] = { slide: i + 1, before, after: value.trim(), html: '', notes: true };
+        saveTextEdits();
+        renderPinsAndDrawer();
+      }
+      function miniSlide(doc, box, i) {
+        box.innerHTML = '';
+        if (!slides[i]) { box.textContent = 'End of the deck'; return; }
+        const c = doc.importNode(slides[i], true);
+        c.querySelectorAll('.review-pin').forEach((p) => p.remove());
+        [c, ...c.querySelectorAll('*')].forEach((e) => { e.removeAttribute('contenteditable'); e.classList.remove('is-selected', 'is-editing', 'has-comment'); });
+        c.classList.add('active');
+        c.style.transformOrigin = 'top left';
+        c.style.transform = 'scale(' + box.clientWidth / 1280 + ')';
+        box.appendChild(c);
+      }
+      function refreshNotes() {
+        const text = notesOf(index).textContent.trim();
+        if (!speaker || speaker.closed) return;
+        const d = speaker.document;
+        miniSlide(d, d.getElementById('now'), index);
+        miniSlide(d, d.getElementById('next'), index + 1);
+        d.getElementById('num').textContent = (index + 1) + ' / ' + slides.length;
+        // Leave the field alone while typing, unless the slide has changed
+        if (notesShown !== index || d.activeElement !== d.getElementById('txt')) d.getElementById('txt').value = text;
+        notesShown = index;
+      }
+      function openSpeaker() {
+        if (speaker && !speaker.closed) { speaker.focus(); return; }
+        speaker = window.open('', 'speaker-' + Date.now(), 'width=1100,height=720');
+        if (!speaker) { showToast('Allow pop-ups to open the presenter window'); return; }
+        const d = speaker.document;
+        d.open();
+        d.write('<!DOCTYPE html><html lang="en"><head><title>Presenter window</title><link rel="stylesheet" href="' + document.querySelector('link[rel=stylesheet]').href + '"><style>' + document.querySelector('style').textContent + `
+          body { background: var(--bg-outer); padding: 18px; height: 100vh; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto 1fr; gap: 14px 18px; overflow: hidden; }
+          header { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; }
+          #time { font: 700 28px var(--font-body); margin-right: 4px; font-variant-numeric: tabular-nums; }
+          #num { margin: 0 6px 0 auto; font-weight: 700; color: var(--ink-muted); }
+          .mini { position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 10px; border: 1px solid var(--border); background: #fff; color: var(--ink-muted); }
+          .mini .slide { box-shadow: none; border-radius: 0; inset: auto; top: 0; left: 0; }
+          .cap { font-size: 13px; font-weight: 700; color: var(--ink-muted); margin: 0 0 6px; }
+          .col { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+          #txt { flex: 1; min-height: 80px; resize: none; border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; font: 20px/1.5 var(--font-body); color: var(--ink); background: #fff; }
+          header button { border: 1px solid var(--border) !important; background: #fff !important; }
+        </style></head><body><header><span id="time">0:00</span><button class="nav-btn" id="reset">Reset timer</button><button class="nav-btn" id="save" hidden>Save edits</button><span id="said" role="status"></span><span id="num"></span><button class="nav-btn" id="p" aria-label="Previous slide">←</button><button class="nav-btn" id="n" aria-label="Next slide">→</button></header>
+        <div class="col"><p class="cap">Now</p><div class="mini" id="now"></div><p class="cap" style="margin-top:14px">Next</p><div class="mini" id="next" style="width:72%"></div></div>
+        <div class="col"><p class="cap">Notes</p><textarea id="txt" placeholder="Notes for this slide"></textarea></div></body></html>`);
+        d.close();
+        if (!document.body.classList.contains('presenting')) startedAt = null; // reopened during a talk: keep the time
+        showTime();
+        d.getElementById('p').onclick = () => show(index - 1);
+        d.getElementById('n').onclick = () => show(index + 1);
+        d.getElementById('reset').onclick = () => { startedAt = Date.now(); showTime(); };
+        d.getElementById('txt').addEventListener('input', (e) => { setNotes(index, e.target.value); });
+        const saveFromSpeaker = async () => {
+          const said = d.getElementById('said');
+          said.textContent = await saveInPlace();
+          setTimeout(() => { said.textContent = ''; }, 3000);
+        };
+        d.getElementById('save').onclick = saveFromSpeaker;
+        d.getElementById('save').hidden = !canSave || !Object.keys(textEdits).length;
+        speaker.addEventListener('resize', refreshNotes);
+        speaker.addEventListener('keydown', (e) => {
+          if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') { e.preventDefault(); saveFromSpeaker(); return; }
+          if (e.target.id === 'txt') { if (e.key === 'Escape') e.target.blur(); return; }
+          if (['ArrowRight', ' ', 'PageDown'].includes(e.key)) { e.preventDefault(); show(index + 1); }
+          if (['ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); show(index - 1); }
+        });
+        refreshNotes();
+      }
+      // The timer starts with the presentation; its button starts it by hand, or from zero again
+      function showTime() {
+        if (!speaker || speaker.closed) return;
+        const s = startedAt ? Math.floor((Date.now() - startedAt) / 1000) : 0;
+        speaker.document.getElementById('time').textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+        speaker.document.getElementById('reset').textContent = startedAt ? 'Reset timer' : 'Start timer';
+      }
+      setInterval(showTime, 500);
+      document.getElementById('notesBtn').addEventListener('click', openSpeaker);
+
+      // ---- Present (view only) and fullscreen; leaving Present goes back to the mode before ----
+      let modeBefore = true, idleTimer = null;
+      function wake() {
+        document.body.classList.remove('idle');
+        clearTimeout(idleTimer);
+        if (document.body.classList.contains('clean')) idleTimer = setTimeout(() => document.body.classList.add('idle'), 1800);
+      }
+      // View and fullscreen are independent, also during a talk: turning View off there allows a quick edit
+      function toggleView() {
+        if (document.body.classList.contains('awaiting-screen')) setPresenting(false); // the talk has not started
+        else setReviewMode(!reviewMode);
+      }
+      // Fullscreen only enlarges: editing or viewing stays as it was
+      function toggleFull() {
+        if (document.body.classList.contains('awaiting-screen')) startTalk();
+        else if (document.body.classList.contains('presenting')) setPresenting(false);
+        else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+        else goFullscreen();
+      }
+      // Fits the page to the mode. View does not change the size or place of the slide
+      function updateScreen() {
+        const full = !!document.fullscreenElement;
+        const filled = full || document.body.classList.contains('presenting');
+        document.body.classList.toggle('filled', filled);
+        document.body.classList.toggle('clean', filled && !reviewMode); // lets the bar fade
+        const fullBtn = document.getElementById('fullBtn');
+        fullBtn.setAttribute('aria-pressed', String(full));
+        fullBtn.title = full ? 'Leave fullscreen (F)' : 'Fullscreen (F)';
+        wake();
+        scaleStage();
+      }
+      const goFullscreen = () => {
+        document.body.classList.remove('awaiting-screen');
+        if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
+      };
+      // A running timer goes on, so leaving fullscreen by accident does not lose the time
+      const startTimer = () => { startedAt = startedAt || Date.now(); showTime(); };
+      const startTalk = () => { goFullscreen(); startTimer(); };
+      // Present opens the notes window. A browser allows one click to open a window or to go
+      // fullscreen, not both, so with a new window the first click on the slide goes fullscreen.
+      function setPresenting(on, withNotes) {
+        if (on === document.body.classList.contains('presenting')) return;
+        const opened = on && withNotes && !(speaker && !speaker.closed);
+        if (on && withNotes) openSpeaker();
+        if (on) modeBefore = reviewMode;
+        document.body.classList.toggle('presenting', on);
+        document.body.classList.toggle('awaiting-screen', opened);
+        setReviewMode(on ? false : reviewMode || modeBefore);
+        if (on && !opened) goFullscreen();
+        if (on && withNotes && !opened) startTimer();
+        if (!on && document.fullscreenElement) document.exitFullscreen().catch(() => {});
+        wake();
+      }
+      viewport.addEventListener('click', () => { if (document.body.classList.contains('awaiting-screen')) startTalk(); });
+      window.addEventListener('mousemove', wake);
+      document.getElementById('presentBtn').addEventListener('click', (e) => { e.currentTarget.blur(); setPresenting(!document.body.classList.contains('presenting'), true); });
+      document.getElementById('fullBtn').addEventListener('click', (e) => { e.currentTarget.blur(); toggleFull(); });
+      document.addEventListener('fullscreenchange', () => {
+        // Opening the notes window can end an earlier fullscreen: that is not leaving the presentation
+        if (!document.fullscreenElement && !document.body.classList.contains('awaiting-screen')) setPresenting(false);
+        updateScreen();
+        setTimeout(updateScreen, 80);
+      });
+      if (!document.documentElement.requestFullscreen) document.getElementById('fullBtn').hidden = true;
+
+      document.getElementById('eyeBtn').addEventListener('click', (e) => { e.currentTarget.blur(); toggleView(); });
+      drawerBtn.addEventListener('click', () => {
+        stopEditing(); // so an edit still in progress is counted
+        commentsDrawer.classList.toggle('open');
+      });
+      drawerCloseBtn.addEventListener('click', () => commentsDrawer.classList.remove('open'));
+      // A click outside dismisses the panel; on the slide it does nothing else
+      document.addEventListener('click', (e) => {
+        if (!commentsDrawer.classList.contains('open')) return;
+        if (commentsDrawer.contains(e.target) || drawerBtn.contains(e.target)) return;
+        commentsDrawer.classList.remove('open');
+        if (stage.contains(e.target)) e.stopPropagation();
+      }, true);
+      copyBtn.addEventListener('click', copyReport);
+      document.getElementById('saveBtn').addEventListener('click', saveInPlace);
+      drawerCopyBtn.addEventListener('click', copyReport);
+      const clearBtn = document.getElementById('clearBtn');
+      clearBtn.addEventListener('click', () => {
+        if (clearBtn.textContent !== 'Really clear?') {
+          clearBtn.textContent = 'Really clear?';
+          setTimeout(() => { clearBtn.textContent = 'Clear all'; }, 2500);
+          return;
+        }
+        clearBtn.textContent = 'Clear all';
+        comments = [];
+        persistComments();
+        Object.keys(textEdits).forEach(undoEdit);
+        renderPinsAndDrawer();
+        refreshNotes();
+        commentsDrawer.classList.remove('open');
+        showToast('All changes cleared');
+      });
+
+      prevBtn.addEventListener('click', () => show(index - 1));
+      nextBtn.addEventListener('click', () => show(index + 1));
+
+      window.addEventListener('keydown', (e) => {
+        if (canSave && (e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 's') {
+          e.preventDefault(); // also while typing
+          saveInPlace();
+          return;
+        }
+        // Escape closes the changes panel first, and only then leaves Review mode
+        if (e.key === 'Escape' && commentsDrawer.classList.contains('open')) {
+          commentsDrawer.classList.remove('open');
+          return;
+        }
+        const active = document.activeElement;
+        const typing = active && (active.tagName === 'TEXTAREA' || active.tagName === 'INPUT' || active.isContentEditable);
+        if (typing) {
+          // Enter finishes a text edit (but not while an input method is composing)
+          if (e.key === 'Escape' || (e.key === 'Enter' && editingEl && !e.isComposing)) {
+            e.preventDefault();
+            stopEditing();
+            closePopovers();
+          }
+          return;
+        }
+        if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && reviewMode) {
+          const last = Object.keys(textEdits).filter((id) => textEdits[id].removed).pop();
+          if (last) {
+            e.preventDefault();
+            show(textEdits[last].slide - 1);
+            undoEdit(last);
+          }
+          return;
+        }
+        if (e.metaKey || e.ctrlKey || e.altKey) return;
+        if ((e.key === 'Delete' || e.key === 'Backspace') && reviewMode && selectedEl) {
+          e.preventDefault();
+          removeElement(selectedEl);
+          return;
+        }
+        if (e.key === 'Escape') {
+          if (document.body.classList.contains('presenting')) setPresenting(false);
+          else closePopovers();
+          return;
+        }
+        if (e.key === 'v' || e.key === 'V') { toggleView(); return; }
+        if (e.key === 'f' || e.key === 'F') { toggleFull(); return; }
+        if (e.key === 'p' || e.key === 'P') { setPresenting(!document.body.classList.contains('presenting'), true); return; }
+        if (e.key === 'n' || e.key === 'N') { openSpeaker(); return; }
+        if ((e.key === 'c' || e.key === 'C') && !document.getElementById('changes').hidden) { copyReport(); return; }
+        if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') {
+          e.preventDefault();
+          show(index + 1);
+        } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+          e.preventDefault();
+          show(index - 1);
+        } else if (e.key === 'Home') {
+          e.preventDefault();
+          show(0);
+        } else if (e.key === 'End') {
+          e.preventDefault();
+          show(slides.length - 1);
+        }
+      });
+
+      // Touch swipe + two-finger pinch-zoom + double-tap zoom on mobile
+      let touchStartX = null;
+      let touchStartY = null;
+      let pinchStartDist = null;
+      let pinchStartZoom = 1;
+      let lastTapTime = 0;
+
+      function touchDist(t1, t2) {
+        return Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+      }
+
+      viewport.addEventListener('touchstart', (e) => {
+        if (editingEl) return;
+        if (e.touches.length === 2) {
+          touchStartX = null;
+          pinchStartDist = touchDist(e.touches[0], e.touches[1]);
+          pinchStartZoom = userZoom;
+          return;
+        }
+        if (e.touches.length === 1) {
+          pinchStartDist = null;
+          touchStartX = e.touches[0].clientX;
+          touchStartY = e.touches[0].clientY;
+        }
+      }, { passive: true });
+
+      viewport.addEventListener('touchmove', (e) => {
+        if (pinchStartDist && e.touches.length === 2) {
+          e.preventDefault();
+          const dist = touchDist(e.touches[0], e.touches[1]);
+          const nextZoom = Math.max(1, Math.min(3.5, pinchStartZoom * (dist / pinchStartDist)));
+          if (Math.abs(nextZoom - userZoom) > 0.01) {
+            userZoom = nextZoom;
+            scaleStage();
+          }
+        }
+      }, { passive: false });
+
+      viewport.addEventListener('touchend', (e) => {
+        if (e.touches.length < 2) pinchStartDist = null;
+        if (editingEl || e.changedTouches.length !== 1) return;
+
+        // Double-tap on slide toggles 2x zoom when presenting
+        if (!reviewMode && e.target.closest('#stage') && touchStartX !== null) {
+          const dxTap = Math.abs(e.changedTouches[0].clientX - touchStartX);
+          const dyTap = Math.abs(e.changedTouches[0].clientY - touchStartY);
+          const now = Date.now();
+          if (dxTap < 15 && dyTap < 15 && now - lastTapTime < 300) {
+            lastTapTime = 0;
+            touchStartX = null;
+            userZoom = userZoom > 1.1 ? 1 : 2;
+            scaleStage();
+            if (userZoom === 1) viewport.scrollTo(0, 0);
+            return;
+          }
+          if (dxTap < 15 && dyTap < 15) lastTapTime = now;
+        }
+
+        if (touchStartX === null || userZoom > 1.02) return;
+        const dx = e.changedTouches[0].clientX - touchStartX;
+        const dy = e.changedTouches[0].clientY - touchStartY;
+        touchStartX = null;
+        touchStartY = null;
+        if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+          if (dx < 0) show(index + 1);
+          else show(index - 1);
+        }
+      }, { passive: true });
+
+      // The overlaid input does not follow the slide, so finish the edit when it moves
+      function stopSvgEditing() {
+        if (editingEl instanceof SVGElement) stopEditing();
+      }
+      window.addEventListener('resize', stopSvgEditing);
+      viewport.addEventListener('scroll', stopSvgEditing);
+      window.addEventListener('resize', scaleStage);
+      window.addEventListener('orientationchange', () => setTimeout(scaleStage, 120));
+      window.addEventListener('hashchange', () => show(readHash()));
+
+      // Load saved comments from localStorage
+      function initReviewState() {
+        try {
+          const cached = JSON.parse(localStorage.getItem(STORAGE_COMMENTS) || '[]');
+          if (Array.isArray(cached)) comments = cached;
+        } catch (_) {}
+        renderPinsAndDrawer();
+      }
+
+      tagReviewTargets();
+      restoreTextEdits();
+      setReviewMode(true);
+      show(readHash());
+      initReviewState();
+    })();
+  </script>
+</body>
+</html>
