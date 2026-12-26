@@ -6,10 +6,12 @@ Start a deck
   1. Copy template.html to YYYY-MM-DD-topic.html in the same folder.
   2. The slides after the title are a catalog of elements, not an outline. Plan your own slides, build each one
      from the elements it needs, then delete the catalog slides. Slide numbers update by themselves.
-  3. Put images in assets/.
+  3. Put images in the folder images/ next to the deck, without subfolders: <img src="images/name.png" width="1280" height="720" alt="...">.
+     Always give the real width and height of the file, and an alt text that says what the image shows. Where the file is
+     missing, a placeholder of the same shape shows that text, so an image can also be planned before it exists.
 
 Format
-  Self-contained 16:9 HTML (1280x720), keyboard navigation, one slide per page when printed.
+  One 16:9 HTML file (1280x720) plus its images/ folder, keyboard navigation, one slide per page when printed.
   Merriweather titles, Arial body text, light background.
   Blue for knowledge, green for practice, amber for caveats, gray for everything else.
 
@@ -25,14 +27,20 @@ Presenter notes
 
 Using the deck (all controls are in the bar at the bottom)
   - Review mode is the default. Double-click edits text in place; a single click offers to edit, comment
-    or remove (Delete key). Click the empty area of a card or tile to select all of it. Ctrl/Cmd+Z undoes a removal.
+    or remove (Delete key). Click the empty area of a card or tile to select all of it.
+  - Drag a card, figure, title or banner to sketch a new layout. To drag one point or row, click it first. On a touchscreen,
+    hold briefly, then drag. The element moved last stays active for the next drag until something else is clicked.
+  - Undo (Ctrl/Cmd+Z) takes back the latest move, edit or removal.
     The eye (V) turns view-only on and off; it stays pressed while on.
-  - Comments, edits and removals, including edited notes, are first kept only in the browser. Once there are any, the bar
+  - Comments, moves, edits and removals, including edited notes, are first kept only in the browser. Once there are any, the bar
     shows their count and two buttons:
     Save (Ctrl/Cmd+S) writes edits and removals into this file. Chrome and Edge only; the first time, choose
     this file when the browser asks. If the file changed in the meantime, reload the deck before saving.
-    Copy (C) copies all of them, to paste to an AI assistant. Comments are never saved to the file.
+    Copy (C) copies all of them, to paste to an AI assistant. Comments and moves are never saved to the file:
+    a move is a sketch for the assistant to interpret, and is dropped once its slide changes in the file.
     "Clear all" in the changes panel removes them afterwards.
+  - Export makes a PDF (through the print dialog) or one HTML file with the images inside, for sharing. Keep working in
+    the original: the images make the single file very long. Neither contains comments or moves.
   - Notes (N) opens the presenter window: current and next slide, notes, timer. It stays in step with the deck.
   - Present (P) opens the notes window and shows the deck read-only. Rearrange the windows, then click the slide:
     the deck goes fullscreen and the timer starts. With the notes window already open, both happen at once.
@@ -40,6 +48,11 @@ Using the deck (all controls are in the bar at the bottom)
     Esc leaves fullscreen and the presentation. Turning View off during a talk allows editing; the talk goes on.
 
   Save finds texts by position, so keep the SLIDES_START and SLIDES_END comments around the slides.
+
+When you receive a sketch
+  The copied changes can list positions of elements that were dragged. They are approximate. Work out the arrangement that
+  is meant (order, columns, grouping, emphasis) and build it with the layout classes above. Never copy the coordinates
+  or add offsets.
 
 Editable text in figures
   When generating or changing a figure, keep every text field editable in Review mode:
@@ -452,7 +465,8 @@ Editable text in figures
     /* Benchmark table */
     table.bench-table {
       width: 100%;
-      border-collapse: collapse;
+      border-collapse: separate;
+      border-spacing: 0;
       font-size: 14.5px;
       background: #ffffff;
       border: 1px solid var(--border);
@@ -533,7 +547,7 @@ Editable text in figures
     .legend i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 5px; background: #94a3b8; }
     .legend i.blue { background: var(--blue); }
     .legend i.green { background: var(--green); }
-    .screenshot-slot { width: 210px; height: 400px; border: 2px dashed #94a3b8; border-radius: 18px; display: flex; align-items: center; justify-content: center; text-align: center; padding: 20px; color: var(--ink-muted); }
+    .illustrative-box > img { display: block; width: 100%; height: auto; border-radius: 6px; }
     /* Names an element in the template; not used in real decks */
     .use { font-size: 13px; font-weight: 700; color: var(--ink-muted); margin-bottom: 7px; }
     /* Inherited defaults, so a figure can still set its own sizes and colors as attributes */
@@ -707,6 +721,18 @@ Editable text in figures
       outline: 2px solid #d97706;
       outline-offset: 2px;
       border-radius: 6px;
+    }
+
+    /* Moved elements: a sketch, kept in the browser only */
+    .slide .is-moved { z-index: 5; }
+    .slide .is-lifted { position: relative; }
+    body.review-active .slide .is-armed { outline: 2px solid var(--blue); outline-offset: 3px; }
+    body.review-active .slide .is-dragged { z-index: 60; opacity: .9; box-shadow: 0 14px 30px rgba(15, 23, 42, .28); }
+    body.moving, body.moving * { cursor: grabbing !important; user-select: none; }
+    .move-from { display: none; position: fixed; z-index: 100; border: 2px dashed #94a3b8; border-radius: 10px; pointer-events: none; }
+    @media (pointer: coarse) {
+      body.review-active .slide { -webkit-touch-callout: none; }
+      body.review-active .slide :not([contenteditable="true"], [contenteditable="true"] *) { -webkit-user-select: none; user-select: none; }
     }
 
     .slide .is-removed { display: none !important; }
@@ -989,6 +1015,18 @@ Editable text in figures
     @media (max-width: 700px) { .nav-btn .lbl { display: none; } .nav-btn, .changes .nav-btn { padding: 6px; } .bar-sep { margin: 0 1px; } .nav-bar { gap: 2px; padding: 5px 6px; } .drag-handle { display: none; } }
 
     /* Print / PDF export: one slide per landscape page */
+    /* Export menu */
+    .export-menu { display: none; position: fixed; z-index: 220; width: min(300px, calc(100vw - 16px)); padding: 6px; border-radius: 14px; border: 1px solid var(--border); background: #fff; box-shadow: 0 14px 34px rgba(15, 23, 42, .2); font: 13px/1.4 var(--font-body); color: var(--ink); }
+    .export-menu.open { display: block; }
+    .export-menu > button { display: block; width: 100%; padding: 10px 12px; border: 0; border-radius: 9px; background: none; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+    .export-menu > button:hover, .export-menu > button:focus-visible { background: #eaf1fb; }
+    .export-menu > button b { display: block; font-size: 14px; }
+    .export-menu > button span, .export-menu p { color: var(--ink-muted); }
+    .export-menu p { margin: 0; padding: 8px 12px; border-top: 1px solid var(--border); }
+    #exportAsk { padding-bottom: 8px; } #exportAsk .r-btn { margin-left: 12px; }
+    .nav-btn[hidden] { display: none; }
+    @media (max-width: 420px) { .nav-btn, .changes .nav-btn { padding: 6px 4px; } .nav-counter { min-width: 32px; } }
+
     @media print {
       @page { size: 1280px 720px; margin: 0; }
       html, body { background: #ffffff; overflow: visible; height: auto; }
@@ -1003,7 +1041,9 @@ Editable text in figures
         page-break-after: always;
         break-after: page;
       }
-      .nav-bar, .review-pin, .action-chooser, .comment-popover, .comments-drawer, .svg-editor, .toast { display: none !important; }
+      .nav-bar, .review-pin, .action-chooser, .comment-popover, .comments-drawer, .svg-editor, .toast, .export-menu, .move-from { display: none !important; }
+      .slide .is-moved { translate: none !important; }
+      .slide [data-review-target] { outline: none !important; }
     }
   </style>
 </head>
@@ -1254,10 +1294,31 @@ Editable text in figures
       </section>
 
       <section class="slide">
+        <div><div class="eyebrow">Elements</div><h2>Images</h2></div>
+        <div class="slide-body">
+          <div class="grid-60-40">
+            <div class="illustrative-box">
+              <div class="illustrative-header"><div class="illustrative-title">Photo or screenshot</div></div>
+              <img src="images/photo.jpg" width="1280" height="720" alt="Describe the image here: this text shows until the file is in the images folder" />
+            </div>
+            <div class="card card-blue">
+              <h3>What it shows</h3>
+              <ul class="clean">
+                <li>Say why the image is here.</li>
+                <li>Name the detail to look at.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+        <div class="slide-footer"><span>Project name</span><span></span></div>
+        <aside class="notes">What you want to say on slide 5.</aside>
+      </section>
+
+      <section class="slide">
         <div><div class="eyebrow">Elements</div><h2>Diagrams and screenshots</h2></div>
         <div class="slide-body">
           <div class="grid-screenshot">
-            <div class="phone-frame"><div class="screenshot-slot">Screenshot of the real system</div></div>
+            <div class="phone-frame"><img src="images/app-screen.png" width="390" height="844" alt="Screenshot of the real system: say which screen, and what to look at" /></div>
             <div class="stack">
               <div>
                 <div class="use">Flow diagram: one color per kind of step</div>
@@ -1296,7 +1357,7 @@ Editable text in figures
           </div>
         </div>
         <div class="slide-footer"><span>Project name</span><span></span></div>
-        <aside class="notes">What you want to say on slide 5.</aside>
+        <aside class="notes">What you want to say on slide 6.</aside>
       </section>
 
       <!-- SLIDES_END -->
@@ -1311,10 +1372,11 @@ Editable text in figures
     <span class="nav-counter" id="counter"></span>
     <button class="nav-btn" id="nextBtn" type="button" aria-label="Next slide">→</button>
     <span class="bar-sep"></span>
-    <span class="changes" id="changes" hidden><button class="nav-btn" id="drawerBtn" type="button" title="Show comments and edits"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-8 8H4l2-3.5A8 8 0 1 1 21 12z"/></svg><span id="changeCount">0</span></button><button class="nav-btn" id="copyBtn" type="button" title="Copy changes (C)"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg><span class="lbl">Copy</span></button><button class="nav-btn" id="saveBtn" type="button" title="Save to file (Ctrl/Cmd+S)" hidden><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h11l5 5v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8V3M7 21v-7h10v7"/></svg><span class="lbl">Save</span></button></span>
+    <span class="changes" id="changes" hidden><button class="nav-btn" id="drawerBtn" type="button" title="Show comments and edits"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-8 8H4l2-3.5A8 8 0 1 1 21 12z"/></svg><span id="changeCount">0</span></button><button class="nav-btn" id="undoBtn" type="button" title="Undo the last change (Ctrl/Cmd+Z)" aria-label="Undo the last change"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg><span class="lbl">Undo</span></button><button class="nav-btn" id="copyBtn" type="button" title="Copy changes (C)"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg><span class="lbl">Copy</span></button><button class="nav-btn" id="saveBtn" type="button" title="Save to file (Ctrl/Cmd+S)" hidden><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h11l5 5v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8V3M7 21v-7h10v7"/></svg><span class="lbl">Save</span></button></span>
     <button class="nav-btn" id="eyeBtn" type="button" title="View only (V)" aria-label="View only" aria-pressed="false"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span class="lbl">View</span></button>
     <button class="nav-btn" id="fullBtn" type="button" title="Fullscreen (F)" aria-label="Fullscreen" aria-pressed="false"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5"/></svg><span class="lbl">Fullscreen</span></button>
     <span class="bar-sep"></span>
+    <button class="nav-btn" id="exportBtn" type="button" title="Export" aria-label="Export" aria-expanded="false"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/></svg><span class="lbl">Export</span></button>
     <button class="nav-btn" id="notesBtn" type="button" title="Open notes (N)"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 14h10M7 17h6"/></svg><span class="lbl">Notes</span></button>
     <button class="nav-btn present" id="presentBtn" type="button" title="Present with notes (P)"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg><span class="lbl">Present</span></button>
   </nav>
@@ -1331,6 +1393,21 @@ Editable text in figures
     <span class="sep"></span>
     <button type="button" id="chooseRemoveBtn" title="Remove (Delete key)">🗑 Remove</button>
   </div>
+
+  <!-- Export menu -->
+  <div class="export-menu" id="exportMenu">
+    <button type="button" id="exportPdf"><b>PDF</b><span>To print or read. One slide per page.</span></button>
+    <button type="button" id="exportHtml"><b>One HTML file</b><span>To present or edit elsewhere. Images included.</span></button>
+    <div id="exportAsk" hidden>
+      <p>Your browser needs permission to read the images. Choose the <b>images</b> folder next to this deck.</p>
+      <button type="button" class="r-btn blue" id="exportPick">Choose images folder</button>
+    </div>
+    <p id="exportNote" hidden>Comments and moved objects are not included. Copy them to your AI assistant first.</p>
+  </div>
+  <input type="file" id="imagePicker" hidden />
+
+  <!-- Where a dragged element was -->
+  <div class="move-from" id="moveFrom"></div>
 
   <!-- Anchored comment popover -->
   <div class="comment-popover" id="commentPopover" role="dialog" aria-label="Add comment">
@@ -1369,6 +1446,9 @@ Editable text in figures
       const DECK_NAME = (window.location.pathname.split('/').pop() || 'deck.html');
       const STORAGE_COMMENTS = 'deck-comments:' + window.location.pathname;
       const STORAGE_EDITS = 'deck-edits:' + window.location.pathname;
+      const STORAGE_MOVES = 'deck-moves:' + window.location.pathname;
+      // The page as in the file, before this script changes it: the source of the exported HTML
+      let pageSource = '<!DOCTYPE html>\n' + Array.from(document.childNodes).filter((n) => n.nodeType === 8).map((n) => '<!--' + n.data + '-->\n').join('') + document.documentElement.outerHTML;
 
       const TEXT_SELECTOR = 'h1, h2, h3, p, li, td, th, .stat-num, .stat-label, .eyebrow, .illustrative-title';
       const BLOCK_SELECTOR = '.card, .stat, .criterion'; // selected by clicking their empty area
@@ -1377,6 +1457,7 @@ Editable text in figures
       const slides = Array.from(document.querySelectorAll('.slide'));
       let savedSlides = document.getElementById('stage').innerHTML; // as in the file, before this script changes it
       let sourceIndex = indexSource();
+      let movePlaces = indexPlaces();
       const viewport = document.getElementById('viewport');
       const sizer = document.getElementById('sizer');
       const stage = document.getElementById('stage');
@@ -1424,6 +1505,8 @@ Editable text in figures
       let comments = [];
       let textEdits = {}; // targetId -> { slide, before, after }
       let toastTimer = null;
+      let undoSteps = []; // oldest first: { el, from } for a move, { id, after } for a text edit or removal
+      let armed = null; // the element moved last; the next drag moves it again
 
       function showToast(msg) {
         toastEl.textContent = msg;
@@ -1481,6 +1564,12 @@ Editable text in figures
       function cleanClone(el) {
         const clone = el.cloneNode(true);
         clone.querySelectorAll('.review-pin').forEach((p) => p.remove());
+        clone.querySelectorAll('img[data-file]').forEach((img) => { img.setAttribute('src', img.dataset.file); img.removeAttribute('data-file'); });
+        clone.querySelectorAll('.is-moved, .is-armed').forEach((m) => {
+          if (m.matches('.is-moved')) m.style.translate = '';
+          m.classList.remove('is-moved', 'is-lifted', 'is-armed');
+          ['style', 'class'].forEach((a) => { if (!m.getAttribute(a)) m.removeAttribute(a); });
+        });
         return clone;
       }
 
@@ -1522,6 +1611,7 @@ Editable text in figures
         commentPopover.classList.remove('open');
         stage.querySelectorAll('.will-remove').forEach((el) => el.classList.remove('will-remove'));
         editingCommentIdx = -1;
+        arm(null);
         if (selectedEl) {
           selectedEl.classList.remove('is-selected');
           selectedEl = null;
@@ -1799,7 +1889,9 @@ Editable text in figures
         });
 
         const edits = Object.entries(textEdits);
-        const total = comments.length + edits.length;
+        const total = comments.length + edits.length + movedEls().length;
+        syncUndoSteps();
+        saveMoves();
         document.getElementById('changes').hidden = !total;
         document.getElementById('changeCount').textContent = total;
         document.getElementById('clearBtn').hidden = !total;
@@ -1808,7 +1900,7 @@ Editable text in figures
         drawerTitle.textContent = 'Changes (' + total + ')';
 
         if (!total) {
-          drawerList.innerHTML = '<div style="font-size:13px;color:#64748b;padding:12px 4px;">No changes yet. Double-click text to edit it, or click an element to comment on it or remove it.</div>';
+          drawerList.innerHTML = '<div style="font-size:13px;color:#64748b;padding:12px 4px;">No changes yet. Double-click text to edit it, drag an element to move it, or click it to comment on it or remove it.</div>';
           return;
         }
         drawerList.innerHTML = '';
@@ -1855,6 +1947,7 @@ Editable text in figures
           });
           drawerList.appendChild(item);
         });
+        addMovesToDrawer();
       }
 
       function persistComments() {
@@ -2022,6 +2115,8 @@ Editable text in figures
           });
           dropRemoved();
           sourceIndex = indexSource();
+          pageSource = out;
+          movePlaces = indexPlaces();
           saveTextEdits();
           renderPinsAndDrawer();
           refreshNotes();
@@ -2058,6 +2153,362 @@ Editable text in figures
         open.forEach(([id, edit]) => { textEdits[newId(id) || id] = edit; });
       }
 
+      // ---- Move: drag elements into a rough sketch of the layout, for the AI assistant to interpret ----
+      const UNITS = 'tbody tr, li, .criterion, .stat, .card, .illustrative-box, .phone-frame, .bridge-banner, table.bench-table';
+      const OBJECTS = '.stat, .card, .illustrative-box, .phone-frame, .bridge-banner, table.bench-table';
+      const place = document.getElementById('moveFrom');
+
+      // An offset in slide pixels
+      const offsetOf = (el) => (el.style.translate || '0 0').split(' ').concat('0').slice(0, 2).map((v) => parseFloat(v) || 0);
+      function setOffset(el, x, y) {
+        const moved = !!(Math.round(x) || Math.round(y));
+        el.style.translate = moved ? Math.round(x) + 'px ' + Math.round(y) + 'px' : '';
+        if (!el.getAttribute('style')) el.removeAttribute('style');
+        el.classList.toggle('is-moved', moved);
+        if (!moved) el.classList.remove('is-lifted');
+        else if (getComputedStyle(el).position === 'static') el.classList.add('is-lifted'); // to lie above its neighbors
+      }
+      const movedEls = () => Array.from(stage.querySelectorAll('.is-moved')).filter((el) => !el.closest('.is-removed'));
+      const objectName = (el) => el.matches('.eyebrow') ? 'label' : unitName(el);
+      function shortLabel(el) {
+        const t = !el.matches('li, tr') && el.querySelector('h3, .illustrative-title, .stat-label, p, th');
+        const img = el.querySelector('img');
+        const raw = textOf(t || el).trim() || (img && img.alt) || 'no text';
+        return raw.length > 48 ? raw.slice(0, 47) + '…' : raw;
+      }
+      // A drag takes the whole card or figure; to drag a part of it, click that part first
+      function dragUnit(target) {
+        const part = target.closest('[data-review-target]');
+        if (!part || part.matches('.notes')) return null;
+        if (selectedEl && selectedEl.contains(target) && !(selectedEl instanceof SVGElement)) return selectedEl.closest('td, th') ? selectedEl.closest('tbody tr, table') : selectedEl.matches('.stat-num, .stat-label') ? selectedEl.closest('.stat') : selectedEl;
+        if (armed && armed.contains(target)) return armed;
+        let unit = part.closest(UNITS) || part.closest('svg') || part;
+        while (unit.parentElement.closest(UNITS)) unit = unit.parentElement.closest(UNITS);
+        return unit;
+      }
+
+      let drag = null, justDragged = false;
+      // Another click, another slide, Undo or Escape lets go of the element
+      function arm(el) {
+        if (armed) armed.classList.remove('is-armed');
+        armed = el;
+        if (el) el.classList.add('is-armed');
+      }
+      stage.addEventListener('mousedown', (e) => { if (reviewMode && !(editingEl && editingEl.contains(e.target))) e.preventDefault(); }); // no text selection
+      window.addEventListener('pointerdown', () => { justDragged = false; }, true);
+      stage.addEventListener('pointerdown', (e) => {
+        if (!e.isPrimary) { endDrag(false); return; } // a second finger: zoom instead
+        if (!reviewMode || e.button || e.target.closest('.review-pin')) return;
+        if (editingEl && editingEl.contains(e.target)) return;
+        const el = dragUnit(e.target);
+        if (!el) return;
+        drag = { el, x: e.clientX, y: e.clientY, from: offsetOf(el), rect: el.getBoundingClientRect(), on: false };
+        // A swipe changes slides, so a finger has to hold briefly first, or tap the element before
+        if (e.pointerType === 'touch') {
+          const d = drag;
+          drag.touch = true;
+          drag.ready = el === armed || el === selectedEl || !!(selectedEl && el.contains(selectedEl));
+          if (!drag.ready) drag.timer = setTimeout(() => {
+            if (drag !== d) return;
+            d.ready = true;
+            pickUp();
+            if (navigator.vibrate) navigator.vibrate(12);
+          }, 280);
+        }
+      });
+      function pickUp() {
+        drag.on = true;
+        stopEditing();
+        closePopovers();
+        document.body.classList.add('moving');
+        drag.el.classList.add('is-dragged');
+        const r = drag.rect;
+        Object.assign(place.style, { display: 'block', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+      }
+      // Keep the page still under a dragging finger, and the deck from reading it as a swipe
+      stage.addEventListener('touchmove', (e) => { if (drag && drag.ready && e.touches.length === 1 && e.cancelable) e.preventDefault(); }, { passive: false });
+      stage.addEventListener('touchend', (e) => { if (justDragged) { e.stopPropagation(); if (e.cancelable) e.preventDefault(); } });
+      stage.addEventListener('contextmenu', (e) => { if (drag && drag.touch) e.preventDefault(); });
+      window.addEventListener('pointermove', (e) => {
+        if (!drag) return;
+        const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+        if (!drag.on) {
+          const far = Math.hypot(dx, dy);
+          if (drag.touch && !drag.ready) { if (far > 10) { clearTimeout(drag.timer); drag = null; } return; } // a swipe
+          if (far < 5) return; // still a click
+          pickUp();
+        }
+        const k = stage.getBoundingClientRect().width / 1280;
+        setOffset(drag.el, drag.from[0] + dx / k, drag.from[1] + dy / k);
+      });
+      function endDrag(keep) {
+        const d = drag;
+        drag = null;
+        if (d) clearTimeout(d.timer);
+        if (!d || !d.on) return;
+        justDragged = true;
+        place.style.display = 'none';
+        document.body.classList.remove('moving');
+        d.el.classList.remove('is-dragged');
+        arm(d.el);
+        if (!keep) { setOffset(d.el, ...d.from); return; }
+        if (String(offsetOf(d.el)) === String(d.from)) { justDragged = false; return; } // held, not moved
+        undoSteps.push({ el: d.el, from: d.from });
+        renderPinsAndDrawer();
+        refreshNotes();
+      }
+      window.addEventListener('pointerup', () => endDrag(true));
+      window.addEventListener('pointercancel', () => endDrag(false));
+      window.addEventListener('click', (e) => { if (justDragged) { justDragged = false; e.stopPropagation(); e.preventDefault(); } }, true);
+      window.addEventListener('keydown', (e) => {
+        if (drag && drag.on && e.key === 'Escape') { e.stopImmediatePropagation(); endDrag(false); }
+      }, true);
+
+      // Undo, from the bar or the keyboard: the latest move, text edit or removal
+      const undoBtn = document.getElementById('undoBtn');
+      undoBtn.addEventListener('click', (e) => { e.currentTarget.blur(); undoLast(); });
+      function undoLast() {
+        stopEditing(); // text still being typed counts as the last change
+        const last = undoSteps.pop();
+        if (!last) return;
+        const el = last.el || elementFor(last.id);
+        if (el) show(slides.indexOf(el.closest('.slide')));
+        if (last.id) { undoEdit(last.id); return; }
+        setOffset(last.el, ...last.from);
+        renderPinsAndDrawer();
+        refreshNotes();
+        showToast('Undone');
+      }
+      // Text edits and removals are recorded elsewhere: take over their order
+      function syncUndoSteps() {
+        for (let i = undoSteps.length - 1; i >= 0; i--) {
+          const h = undoSteps[i], edit = h.id && textEdits[h.id];
+          if (h.id ? !edit || edit.after !== h.after : !h.el.isConnected) undoSteps.splice(i, 1);
+        }
+        Object.keys(textEdits).forEach((id) => { if (!undoSteps.some((h) => h.id === id)) undoSteps.push({ id, after: textEdits[id].after }); });
+        undoBtn.hidden = !undoSteps.length;
+      }
+
+      // Position on the 1280x720 slide, also for slides that are not on screen
+      function boxesOf(slide, els) {
+        const hidden = !slide.classList.contains('active');
+        if (hidden) slide.style.cssText += ';display:flex;visibility:hidden';
+        const s = slide.getBoundingClientRect(), k = s.width / 1280;
+        const out = els.map((el) => {
+          const r = el.getBoundingClientRect(), [dx, dy] = offsetOf(el);
+          const x = Math.round((r.left - s.left) / k), y = Math.round((r.top - s.top) / k);
+          return { el, x, y, w: Math.round(r.width / k), h: Math.round(r.height / k), x0: x - dx, y0: y - dy };
+        });
+        if (hidden) { slide.style.display = slide.style.visibility = ''; if (!slide.getAttribute('style')) slide.removeAttribute('style'); }
+        return out;
+      }
+      function moveReport() {
+        const moved = movedEls();
+        if (!moved.length) return '';
+        const lines = ['## Rearrange',
+          'I dragged elements into a rough sketch of the layout I want. The positions are approximate: work out the arrangement I mean',
+          '(order, columns, grouping, emphasis) and rebuild it cleanly with the layout classes of the deck. Do not copy the coordinates',
+          'or add offsets. Positions are the top left corner on the 1280x720 slide, then width x height.', ''];
+        slides.forEach((slide, i) => {
+          if (!moved.some((el) => slide.contains(el))) return;
+          const els = Array.from(slide.querySelectorAll('h1, h2, ' + OBJECTS + ', .is-moved')).filter((el) => !el.closest('.is-removed') && (el.matches('.is-moved') || !el.parentElement.closest(OBJECTS)));
+          lines.push('**Slide ' + (i + 1) + '**, as it looks now, from top to bottom:');
+          boxesOf(slide, els).sort((a, b) => Math.abs(a.y - b.y) > 24 ? a.y - b.y : a.x - b.x).forEach((b) => {
+            lines.push('- ' + objectName(b.el) + ' "' + shortLabel(b.el) + '": ' + b.x + ',' + b.y + ' (' + b.w + 'x' + b.h + ')' + (b.el.matches('.is-moved') ? ' ← **moved** from ' + b.x0 + ',' + b.y0 : ''));
+          });
+          lines.push('');
+        });
+        return lines.join('\n');
+      }
+
+      // Moves are kept with the content of their slide, and dropped when that changes in the file:
+      // by then the assistant has rebuilt it. Elements are found by their position in the slide.
+      function indexPlaces() {
+        const found = new Map();
+        const saved = Array.from(new DOMParser().parseFromString(savedSlides, 'text/html').querySelectorAll('.slide'));
+        slides.forEach((slide, i) => {
+          const html = saved[i] ? saved[i].innerHTML : '';
+          let hash = 0, n = 0;
+          for (let c = 0; c < html.length; c++) hash = (Math.imul(hash, 31) + html.charCodeAt(c)) | 0;
+          slide.querySelectorAll('*').forEach((el) => { if (sourceIndex.has(el)) found.set(el, { slide: html.length + ':' + hash, n: n++ }); });
+        });
+        return found;
+      }
+      function saveMoves() {
+        const list = Array.from(stage.querySelectorAll('.is-moved')).filter((el) => movePlaces.has(el)).map((el) => {
+          const [x, y] = offsetOf(el);
+          return { ...movePlaces.get(el), x, y };
+        });
+        try { localStorage.setItem(STORAGE_MOVES, JSON.stringify(list)); } catch (_) {}
+      }
+      function restoreMoves() {
+        let saved = [];
+        try { saved = JSON.parse(localStorage.getItem(STORAGE_MOVES) || '[]') || []; } catch (_) {}
+        saved.forEach((m) => {
+          for (const [el, at] of movePlaces) {
+            if (at.n !== m.n || at.slide !== m.slide) continue;
+            setOffset(el, m.x, m.y);
+            undoSteps.push({ el, from: [0, 0] });
+            return;
+          }
+        });
+      }
+
+      function addMovesToDrawer() {
+        movedEls().forEach((el) => {
+          const n = slides.indexOf(el.closest('.slide'));
+          const item = document.createElement('div');
+          item.className = 'drawer-item is-edit';
+          item.innerHTML = '<div class="drawer-meta"><span>Slide ' + (n + 1) + ' (moved)</span><button type="button" class="drawer-del">Undo</button></div><div class="drawer-text"></div>';
+          item.querySelector('.drawer-text').textContent = objectName(el) + ' "' + shortLabel(el) + '"';
+          item.addEventListener('click', (e) => {
+            if (!e.target.closest('.drawer-del')) { show(n); commentsDrawer.classList.remove('open'); return; }
+            e.stopPropagation();
+            setOffset(el, 0, 0);
+            undoSteps = undoSteps.filter((step) => step.el !== el);
+            closePopovers();
+            renderPinsAndDrawer();
+            refreshNotes();
+            showToast('Undone');
+          });
+          drawerList.appendChild(item);
+        });
+      }
+
+      // ---- Placeholders: a missing image shows its description (alt) and file name in the same shape ----
+      function fileName(img) {
+        const name = (img.dataset.file || img.getAttribute('src') || '').split(/[?#]/)[0].split('/').pop();
+        try { return decodeURIComponent(name); } catch (_) { return name; }
+      }
+      function placeholderFor(img) {
+        const w = Number(img.getAttribute('width')) || 1280, h = Number(img.getAttribute('height')) || 720;
+        const text = img.alt.trim() || 'Image without a description';
+        let size = w < h ? w / 13 : Math.min(w / 22, h / 9), lines;
+        const wrap = (s, max) => s.split(/\s+/).reduce((out, word) => {
+          const last = out[out.length - 1];
+          if (out.length && (last + ' ' + word).length <= max) out[out.length - 1] += ' ' + word; else out.push(word);
+          return out;
+        }, []);
+        for (;; size *= 0.92) {
+          lines = wrap(text, Math.floor((w * 0.84) / (size * 0.52)));
+          if ((lines.length + 3) * size * 1.35 < h * 0.88 || size < 8) break;
+        }
+        const step = size * 1.35, top = h / 2 - ((lines.length + 1) * step) / 2;
+        const line = (s, i, more) => '<text x="' + w / 2 + '" y="' + (top + i * step) + '" text-anchor="middle" font-family="Arial, sans-serif" ' + more + '>' + escapeText(s) + '</text>';
+        const small = Math.min(size * 0.72, (w * 0.84) / (Math.max(1, fileName(img).length) * 0.55));
+        const m = size * 0.5;
+        return 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '"><rect width="' + w + '" height="' + h + '" fill="#f7f9fc"/><rect x="' + m + '" y="' + m + '" width="' + (w - 2 * m) + '" height="' + (h - 2 * m) + '" rx="' + size * 0.6 + '" fill="none" stroke="#94a3b8" stroke-width="' + size * 0.08 + '" stroke-dasharray="' + size * 0.4 + ' ' + size * 0.3 + '"/>' +
+          line('Image', 0, 'font-size="' + size * 0.72 + '" font-weight="700" fill="#526071"') +
+          lines.map((l, i) => line(l, i + 1.15, 'font-size="' + size + '" fill="#1b2430"')).join('') +
+          line(fileName(img), lines.length + 1.4, 'font-size="' + small + '" fill="#526071"') + '</svg>');
+      }
+      function usePlaceholder(img) {
+        if (img.dataset.file) return;
+        img.dataset.file = img.getAttribute('src') || '';
+        img.src = placeholderFor(img);
+      }
+      const images = () => Array.from(stage.querySelectorAll('img'));
+      stage.addEventListener('error', (e) => { if (e.target.tagName === 'IMG') usePlaceholder(e.target); }, true);
+      images().forEach((img) => { if (img.complete && !img.naturalWidth) usePlaceholder(img); });
+
+      // ---- Export: a PDF, or one HTML file with the images in it ----
+      const exportBtn = document.getElementById('exportBtn'), exportMenu = document.getElementById('exportMenu');
+      const exportAsk = document.getElementById('exportAsk'), exportNote = document.getElementById('exportNote');
+      function toggleExport(open) {
+        exportMenu.classList.toggle('open', open);
+        exportBtn.setAttribute('aria-expanded', String(open));
+        if (!open) return;
+        exportAsk.hidden = true;
+        exportNote.hidden = !comments.length && !movedEls().length;
+        placeExport();
+      }
+      function placeExport() {
+        const r = exportBtn.getBoundingClientRect(), w = exportMenu.offsetWidth, h = exportMenu.offsetHeight;
+        exportMenu.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + 'px';
+        exportMenu.style.top = (r.top - h - 12 > 8 ? r.top - h - 12 : Math.min(r.bottom + 12, Math.max(8, window.innerHeight - h - 8))) + 'px';
+      }
+      exportBtn.addEventListener('click', () => { stopEditing(); closePopovers(); toggleExport(!exportMenu.classList.contains('open')); });
+      document.addEventListener('pointerdown', (e) => { if (!exportMenu.contains(e.target) && !exportBtn.contains(e.target)) toggleExport(false); }, true);
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && exportMenu.classList.contains('open')) { e.stopImmediatePropagation(); toggleExport(false); exportBtn.focus(); }
+      }, true);
+      window.addEventListener('resize', () => toggleExport(false));
+      document.getElementById('exportPdf').addEventListener('click', () => {
+        toggleExport(false);
+        showToast('Choose "Save as PDF" as the printer');
+        setTimeout(() => window.print(), 350);
+      });
+
+      const toDataUrl = (blob) => new Promise((resolve, reject) => {
+        const r = new FileReader();
+        r.onload = () => resolve(r.result);
+        r.onerror = () => reject(r.error);
+        r.readAsDataURL(blob);
+      });
+      const sourceOf = (img) => img.dataset.file || img.getAttribute('src') || '';
+      const isWeb = (img) => /^(https?:)?\/\//.test(sourceOf(img));
+      const linked = () => images().filter((img) => sourceOf(img) && !sourceOf(img).startsWith('data:'));
+      let fetched = new Map(); // by src: images the page may read by itself
+      document.getElementById('exportHtml').addEventListener('click', async () => {
+        stopEditing();
+        const isFile = window.location.protocol === 'file:';
+        const present = linked().filter((img) => !img.dataset.file);
+        fetched = new Map();
+        await Promise.all(present.filter((img) => isWeb(img) || !isFile).map(async (img) => {
+          try {
+            const res = await fetch(img.src);
+            if (res.ok) fetched.set(sourceOf(img), await toDataUrl(await res.blob()));
+          } catch (_) {}
+        }));
+        // A page opened from disk may show its images but not read them: ask for the folder
+        if (present.every((img) => isWeb(img) || fetched.has(sourceOf(img)))) { downloadHtml(fetched); return; }
+        exportAsk.hidden = false;
+        placeExport();
+        document.getElementById('exportPick').focus();
+      });
+      const picker = document.getElementById('imagePicker');
+      if ('webkitdirectory' in picker) picker.webkitdirectory = true; else { picker.multiple = true; picker.accept = 'image/*'; }
+      async function exportWith(files) {
+        const found = new Map(fetched), local = linked().filter((img) => !isWeb(img));
+        for (const f of files) {
+          const users = local.filter((img) => fileName(img) === f.name);
+          if (!users.length) continue;
+          const data = await toDataUrl(f);
+          users.forEach((img) => found.set(sourceOf(img), data));
+        }
+        if (!local.some((img) => found.has(sourceOf(img)))) { showToast('The images of this deck are not in that folder'); return; }
+        downloadHtml(found);
+      }
+      picker.addEventListener('change', () => { exportWith(Array.from(picker.files)); picker.value = ''; });
+      document.getElementById('exportPick').addEventListener('click', async () => {
+        if (!window.showDirectoryPicker) { picker.click(); return; }
+        try {
+          const dir = await window.showDirectoryPicker({ id: 'deck-images' }), files = [];
+          for await (const entry of dir.values()) if (entry.kind === 'file' && linked().some((img) => fileName(img) === entry.name)) files.push(await entry.getFile());
+          await exportWith(files);
+        } catch (e) { if (e.name !== 'AbortError') showToast('Could not read the folder. Nothing was exported.'); }
+      });
+      function downloadHtml(found) {
+        let out;
+        try { out = applyEdits(pageSource); } catch (e) { showToast(e.message); return; }
+        const all = linked();
+        all.forEach((img) => {
+          const src = sourceOf(img), data = found.get(src);
+          if (!data) return;
+          // As written in the file, or as the browser writes it
+          [src, src.replace(/&/g, '&amp;')].forEach((v) => ['"', "'"].forEach((q) => { out = out.split('src=' + q + v + q).join('src="' + data + '"'); }));
+        });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([out], { type: 'text/html' }));
+        a.download = decodeURIComponent(DECK_NAME).replace(/( \(single file\))?\.html?$/i, '') + ' (single file).html';
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+        toggleExport(false);
+        const count = (list) => new Set(list.map(sourceOf).filter((v) => !found.has(v))).size;
+        const missing = count(all.filter((img) => !isWeb(img))), web = count(all.filter(isWeb));
+        showToast('Exported' + (missing ? '. ' + missing + (missing === 1 ? ' image is' : ' images are') + ' missing and stayed a placeholder' : web ? '. ' + web + (web === 1 ? ' image still loads' : ' images still load') + ' from the web' : all.length ? ' with all images' : ''));
+      }
+
       // Paste as plain text, so no foreign formatting ends up in the file
       stage.addEventListener('paste', (e) => {
         if (!editingEl) return;
@@ -2091,8 +2542,10 @@ Editable text in figures
           });
           lines.push('');
         }
-        if (!comments.length && !live.length) {
-          lines.push('_No comments or text edits recorded yet._');
+        const sketch = moveReport();
+        if (sketch) lines.push(sketch);
+        if (!comments.length && !live.length && !sketch) {
+          lines.push('_No changes recorded yet._');
         }
         return lines.join('\n');
       }
@@ -2512,6 +2965,8 @@ Editable text in figures
         comments = [];
         persistComments();
         Object.keys(textEdits).forEach(undoEdit);
+        stage.querySelectorAll('.is-moved').forEach((el) => setOffset(el, 0, 0));
+        undoSteps = [];
         renderPinsAndDrawer();
         refreshNotes();
         commentsDrawer.classList.remove('open');
@@ -2544,12 +2999,7 @@ Editable text in figures
           return;
         }
         if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && reviewMode) {
-          const last = Object.keys(textEdits).filter((id) => textEdits[id].removed).pop();
-          if (last) {
-            e.preventDefault();
-            show(textEdits[last].slide - 1);
-            undoEdit(last);
-          }
+          if (undoSteps.length) { e.preventDefault(); undoLast(); }
           return;
         }
         if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -2673,6 +3123,7 @@ Editable text in figures
 
       tagReviewTargets();
       restoreTextEdits();
+      restoreMoves();
       setReviewMode(true);
       show(readHash());
       initReviewState();
