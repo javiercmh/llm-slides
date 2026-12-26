@@ -2,8 +2,8 @@
 
 Your LLM writes one HTML file. You give feedback right in it. Nothing to install.
 
-**New here?** The [example deck](examples/2026-12-26-llm-slides.html) is also the tutorial: slides made with llm-slides
-that explain llm-slides. Download the repository and open the file in a browser, since GitHub only shows its code.
+**New here?** The [example deck](https://javiercmh.github.io/llm-slides/examples/2026-12-26-llm-slides.html) is also
+the tutorial: slides made with llm-slides that explain llm-slides. It opens in your browser, so you can try everything on it.
 
 ![The copied review feedback](docs/copy.png)
 
