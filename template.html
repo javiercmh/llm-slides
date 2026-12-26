@@ -45,7 +45,8 @@ Using the deck (all controls are in the bar at the bottom)
     this file when the browser asks. If the file changed in the meantime, reload the deck before saving.
     Copy (C) copies all of them, to paste to an AI assistant. Comments and moves are never saved to the file:
     a move is a sketch for the assistant to interpret, and is dropped once its slide changes in the file.
-    "Clear all" in the changes panel removes them afterwards.
+    Once the slides or styles in the file have changed after Copy, the next reload removes the copied comments, as they
+    have been dealt with. Comments not copied yet stay. "Clear all" in the changes panel removes everything at once.
   - Export makes a PDF (through the print dialog) or one HTML file with the images inside, for sharing. Keep working in
     the original: the images make the single file very long. Neither contains comments or moves.
   - Notes (N) opens the presenter window: current and next slide, notes, timer. It stays in step with the deck.
@@ -60,6 +61,8 @@ When you receive copied changes
   Each entry names its element by text and by place: "2nd `.card`" is the second element with that class in the HTML of that
   slide, "3rd `<li>`" the third such tag. Places count in the file as it was before any of the changes, so find all
   elements first, then edit. If text and place disagree, the file has changed since: go by the text.
+  The copied comments disappear from the deck once you have changed the file, so go through all of them, and tell the user
+  about any you did not apply.
 
 When you receive a sketch
   The copied changes can list positions of elements that were dragged. They are approximate. Work out the arrangement that
@@ -82,7 +85,7 @@ Editable text in figures
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Merriweather:wght@400;700&display=swap" rel="stylesheet" />
-  <style>
+  <style id="deckStyles">
     :root {
       --bg-outer: #eef2f6;
       --bg-slide: #ffffff;
@@ -1472,6 +1475,7 @@ Editable text in figures
 
       const slides = Array.from(document.querySelectorAll('.slide'));
       let savedSlides = document.getElementById('stage').innerHTML; // as in the file, before this script changes it
+      const deckStyles = (document.getElementById('deckStyles') || {}).textContent || '';
       let sourceIndex = indexSource();
       let movePlaces = indexPlaces();
       const viewport = document.getElementById('viewport');
@@ -1991,6 +1995,14 @@ Editable text in figures
         try { localStorage.setItem(STORAGE_COMMENTS, JSON.stringify(comments)); } catch (_) {}
       }
 
+      function hashOf(text) {
+        let hash = 0;
+        for (let c = 0; c < text.length; c++) hash = (Math.imul(hash, 31) + text.charCodeAt(c)) | 0;
+        return text.length + ':' + hash;
+      }
+      // The slides and styles as in the file. Copied comments keep it, to tell later whether the file has changed
+      const fileVersion = () => hashOf(deckStyles + savedSlides);
+
       // ---- Save: write text and notes edits into the deck's own HTML file ----
       // The file is edited as text, one element at a time, so everything else in it stays as it was.
 
@@ -2161,7 +2173,11 @@ Editable text in figures
             fileHandle = handle;
             handleStore('readwrite', (s) => s.put(handle, window.location.pathname));
           }
+          // Saving here does not apply comments, so those copied before still wait for the assistant
+          const versionBefore = fileVersion();
           savedSlides = slidesIn(out);
+          comments.forEach((c) => { if (c.copied === versionBefore) c.copied = fileVersion(); });
+          persistComments();
           ids.forEach((id) => {
             const el = elementFor(id);
             const now = textEdits[id] && textEdits[id].after;
@@ -2390,9 +2406,9 @@ Editable text in figures
         const saved = Array.from(new DOMParser().parseFromString(savedSlides, 'text/html').querySelectorAll('.slide'));
         slides.forEach((slide, i) => {
           const html = saved[i] ? saved[i].innerHTML : '';
-          let hash = 0, n = 0;
-          for (let c = 0; c < html.length; c++) hash = (Math.imul(hash, 31) + html.charCodeAt(c)) | 0;
-          slide.querySelectorAll('*').forEach((el) => { if (sourceIndex.has(el)) found.set(el, { slide: html.length + ':' + hash, n: n++ }); });
+          const hash = hashOf(html);
+          let n = 0;
+          slide.querySelectorAll('*').forEach((el) => { if (sourceIndex.has(el)) found.set(el, { slide: hash, n: n++ }); });
         });
         return found;
       }
@@ -2701,6 +2717,7 @@ Editable text in figures
       async function copyReport() {
         stopEditing();
         const text = buildMarkdownReport();
+        let copied = true;
         try {
           await navigator.clipboard.writeText(text);
           showToast('Copied. Paste it to your AI assistant');
@@ -2709,10 +2726,13 @@ Editable text in figures
           ta.value = text;
           document.body.appendChild(ta);
           ta.select();
-          document.execCommand('copy');
+          copied = document.execCommand('copy');
           ta.remove();
-          showToast('Copied. Paste it to your AI assistant');
+          showToast(copied ? 'Copied. Paste it to your AI assistant' : 'Could not copy. Try again');
         }
+        if (!copied) return;
+        comments.forEach((c) => { c.copied = fileVersion(); });
+        persistComments();
       }
 
       function positionNear(box, rect, preferAbove) {
@@ -2885,6 +2905,7 @@ Editable text in figures
         if (editingCommentIdx >= 0 && comments[editingCommentIdx]) {
           comments[editingCommentIdx].comment = text;
           comments[editingCommentIdx].updatedAt = new Date().toISOString();
+          delete comments[editingCommentIdx].copied; // the assistant has not seen the new text
           persistComments();
           closePopovers();
           renderPinsAndDrawer();
@@ -3273,11 +3294,16 @@ Editable text in figures
       window.addEventListener('orientationchange', () => setTimeout(scaleStage, 120));
       window.addEventListener('hashchange', () => show(readHash()));
 
-      // Load saved comments from localStorage
+      // Load saved comments; drop those that were copied before the file changed, as the assistant has dealt with them
       function initReviewState() {
         try {
           const cached = JSON.parse(localStorage.getItem(STORAGE_COMMENTS) || '[]');
-          if (Array.isArray(cached)) comments = cached;
+          if (Array.isArray(cached)) comments = cached.filter((c) => !c.copied || c.copied === fileVersion());
+          const done = cached.length - comments.length;
+          if (done) {
+            persistComments();
+            showToast('The file was updated: ' + (done === 1 ? '1 copied comment' : done + ' copied comments') + ' removed');
+          }
         } catch (_) {}
         renderPinsAndDrawer();
       }

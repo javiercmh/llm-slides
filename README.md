@@ -32,6 +32,8 @@ a placeholder with its description and path. Double-click either one to change i
 
 - Comments, moved elements and unsaved edits stay in your browser. Moves are never written into the file;
   they disappear once your LLM has changed the slide.
+- Comments you copied disappear when you reload the deck after your LLM has updated the file.
+  Comments you have not copied yet stay.
 - To export one HTML file, the browser may ask you to choose the `images` folder.
 - Fonts load from Google Fonts; offline, the deck falls back to local fonts.
 - Whole slides are added or deleted in the HTML file, by you or your LLM.
