@@ -2,6 +2,11 @@
 <!--
 INSTRUCTIONS FOR THIS DECK. Keep this comment in every copy.
 
+What to read
+  Read only this comment and the slides, which stand between the SLIDES_START and SLIDES_END comments. Search the styles
+  when you need a class. Do not read, rewrite or shorten the controls and script after the slides, unless asked to change
+  how the deck itself works. Edit the file in place instead of writing all of it again.
+
 Start a deck
   1. Copy template.html to YYYY-MM-DD-topic.html in the same folder.
   2. The slides after the title are a catalog of elements, not an outline. Plan your own slides, build each one
@@ -27,7 +32,8 @@ Presenter notes
   One <aside class="notes"> per slide, before </section>, as plain text. Never shown on the slide or in print.
 
 Using the deck (all controls are in the bar at the bottom)
-  - Review mode is the default. Double-click edits text in place; a single click offers to edit, comment
+  - Review mode is the default. Double-click edits text in place (Shift+Enter starts a new line, Enter
+    finishes); a single click offers to edit, comment
     or remove (Delete key). Click the empty area of a card or tile to select all of it.
   - Drag a card, figure, title or banner to sketch a new layout. To drag one point or row, click it first. On a touchscreen,
     hold briefly, then drag. The element moved last stays active for the next drag until something else is clicked.
@@ -1592,6 +1598,13 @@ Editable text in figures
         return (clone.textContent || '').replace(/\s+/g, ' ').trim();
       }
 
+      // The same with its line breaks, so that adding or removing one counts as an edit
+      function lineText(el) {
+        const clone = cleanClone(el);
+        clone.querySelectorAll('br').forEach((br) => br.replaceWith('\uE000'));
+        return (clone.textContent || '').replace(/\s+/g, ' ').replace(/ ?\uE000 ?/g, '\n').trim();
+      }
+
       function elementLabel(el) {
         if (!el) return '';
         const kind = el.getAttribute('data-review-kind');
@@ -1649,13 +1662,15 @@ Editable text in figures
         } else {
           el.removeAttribute('contenteditable');
           el.blur();
+          // Browsers leave an empty line at the end
+          while (el.lastChild && el.lastChild.nodeName === 'BR') el.lastChild.remove();
           // An emptied element could not be clicked again, so keep what it had
           if (!textOf(el)) el.innerHTML = el.getAttribute('data-start-html');
         }
         el.classList.remove('is-editing');
         const id = el.getAttribute('data-review-target');
         const before = el.getAttribute('data-orig-text') || '';
-        const after = textOf(el);
+        const after = lineText(el);
         if (after !== before) {
           const slideNum = slides.indexOf(el.closest('.slide')) + 1;
           textEdits[id] = { slide: slideNum, before, after, html: isSvg ? '' : cleanClone(el).innerHTML };
@@ -1671,7 +1686,7 @@ Editable text in figures
       // Keep the deck's own version of an element, for the report and for Undo
       function rememberOriginal(el) {
         if (el.hasAttribute('data-orig-text')) return;
-        el.setAttribute('data-orig-text', textOf(el));
+        el.setAttribute('data-orig-text', lineText(el));
         el.setAttribute('data-orig-html', cleanClone(el).innerHTML);
       }
 
@@ -1757,7 +1772,7 @@ Editable text in figures
             textEdits[id] = edit;
             return;
           }
-          if (!el || textOf(el) !== edit.before) return;
+          if (!el || textOf(el) !== edit.before.replace(/\s+/g, ' ')) return;
           if (edit.removed) {
             el.classList.add('is-removed');
             textEdits[id] = edit;
@@ -2063,7 +2078,7 @@ Editable text in figures
           if (at && textEdits[id].image) {
             const attr = textEdits[id].image, spot = findImageAttribute(src, at.n, attr);
             if (!spot) throw new Error('Could not find an edited image in the file. Nothing was saved.');
-            return { start: spot.start, end: spot.end, text: spot.space + attr + '="' + escapeText(textEdits[id].after).replace(/"/g, '&quot;') + '"' };
+            return { start: spot.start, end: spot.end, text: spot.space + attr + '="' + escapeText(textEdits[id].after).replace(/"/g, '&quot;').replace(/\n/g, '&#10;') + '"' };
           }
           if (at) {
             const range = findInSource(src, at.tag, at.n);
@@ -2137,7 +2152,7 @@ Editable text in figures
           const written = {};
           ids.forEach((id) => {
             const el = elementFor(id);
-            written[id] = { after: textEdits[id].after, text: textOf(el), html: cleanClone(el).innerHTML };
+            written[id] = { after: textEdits[id].after, text: lineText(el), html: cleanClone(el).innerHTML };
           });
           const file = await handle.createWritable();
           await file.write(out);
@@ -2220,7 +2235,7 @@ Editable text in figures
       function shortLabel(el) {
         const t = !el.matches('li, tr') && el.querySelector('h3, .illustrative-title, .stat-label, p, th');
         const img = el.querySelector('img');
-        const raw = textOf(t || el).trim() || (img && img.alt) || 'no text';
+        const raw = textOf(t || el).trim() || (img && img.alt.replace(/\s+/g, ' ')) || 'no text';
         return raw.length > 48 ? raw.slice(0, 47) + '…' : raw;
       }
       // A drag takes the whole card or figure; to drag a part of it, click that part first
@@ -2445,7 +2460,7 @@ Editable text in figures
           return out;
         }, []);
         for (;; size *= 0.92) {
-          lines = wrap(text, Math.floor((w * 0.84) / (size * 0.52)));
+          lines = text.split('\n').flatMap((part) => wrap(part.trim(), Math.floor((w * 0.84) / (size * 0.52))));
           if ((lines.length + 3) * size * 1.35 < h * 0.88 || size < 8) break;
         }
         const step = size * 1.35, top = h / 2 - ((lines.length + 1) * step) / 2;
@@ -2511,7 +2526,7 @@ Editable text in figures
         editingImage = null;
         imageEditor.style.display = 'none';
         imageEditor.blur();
-        const now = imageText(img, attr), after = imageEditor.value.replace(/\s+/g, ' ').trim();
+        const now = imageText(img, attr), after = imageEditor.value.replace(/[^\S\n]+/g, ' ').replace(/ ?\n ?/g, '\n').trim();
         if (!after || after === now) return;
         const id = 'img-' + sourceIndex.get(img).n + '-' + attr;
         const before = textEdits[id] ? textEdits[id].before : now;
@@ -2634,6 +2649,8 @@ Editable text in figures
         document.execCommand('insertText', false, e.clipboardData.getData('text/plain').replace(/\s+/g, ' '));
       });
 
+      // Line breaks as they are written in the file; notes keep theirs
+      const inOneLine = (e, text) => e.notes ? text : text.replace(/\n/g, e.image ? '&#10;' : '<br />');
       const placeOf = (el) => { const at = el && sourceIndex.get(el); return at ? at.place : ''; };
       // A comment can outlive a change of the file, and then sit on another element: leave the place out
       function commentPlace(c) {
@@ -2662,7 +2679,7 @@ Editable text in figures
         if (edits.length) {
           lines.push('## Inline text edits');
           edits.forEach((e, i) => {
-            lines.push((i + 1) + '. **Slide ' + e.slide + '**' + at(e.place) + (e.notes ? ' (presenter notes)' : e.image ? ' (' + IMAGE_TEXT[e.image] + ')' : '') + ': "' + e.before + '" → "' + e.after + '"');
+            lines.push((i + 1) + '. **Slide ' + e.slide + '**' + at(e.place) + (e.notes ? ' (presenter notes)' : e.image ? ' (' + IMAGE_TEXT[e.image] + ')' : '') + ': "' + inOneLine(e, e.before) + '" → "' + inOneLine(e, e.after) + '"');
           });
           lines.push('');
         }
@@ -3125,6 +3142,15 @@ Editable text in figures
         const active = document.activeElement;
         const typing = active && (active.tagName === 'TEXTAREA' || active.tagName === 'INPUT' || active.isContentEditable);
         if (typing) {
+          // Shift+Enter starts a new line, except where the file has room for only one
+          if (e.key === 'Enter' && e.shiftKey && (editingEl || editingImage)) {
+            const label = editingEl instanceof SVGElement;
+            if (label || (editingImage && editingImage.attr === 'src')) {
+              e.preventDefault();
+              showToast(label ? 'A diagram label has only one line' : 'A path has only one line');
+            }
+            return;
+          }
           // Enter finishes a text edit (but not while an input method is composing)
           if (e.key === 'Escape' || (e.key === 'Enter' && (editingEl || editingImage) && !e.isComposing)) {
             e.preventDefault();

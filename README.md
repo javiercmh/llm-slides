@@ -10,7 +10,7 @@ Your LLM writes one HTML file. You give feedback right in it. Nothing to install
    *"Make slides about my project. Follow template.html."*
    The instructions for the LLM are in the comment at the top of the file.
 2. Open the new deck in a browser and review it:
-   - double-click a text to edit it
+   - double-click a text to edit it; **Shift+Enter** starts a new line, **Enter** finishes
    - click once to comment on or remove an element
    - drag things around to sketch a better layout (on a touchscreen, hold briefly first)
    - **Undo** or Cmd/Ctrl+Z takes back the last change
