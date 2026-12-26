@@ -8,7 +8,8 @@ Start a deck
      from the elements it needs, then delete the catalog slides. Slide numbers update by themselves.
   3. Put images in the folder images/ next to the deck, without subfolders: <img src="images/name.png" width="1280" height="720" alt="...">.
      Always give the real width and height of the file, and an alt text that says what the image shows. Where the file is
-     missing, a placeholder of the same shape shows that text, so an image can also be planned before it exists.
+     missing, a placeholder of the same shape shows that text and the path, so an image can also be planned before it exists.
+     Both can be edited on the placeholder in Review mode.
 
 Format
   One 16:9 HTML file (1280x720) plus its images/ folder, keyboard navigation, one slide per page when printed.
@@ -48,6 +49,11 @@ Using the deck (all controls are in the bar at the bottom)
     Esc leaves fullscreen and the presentation. Turning View off during a talk allows editing; the talk goes on.
 
   Save finds texts by position, so keep the SLIDES_START and SLIDES_END comments around the slides.
+
+When you receive copied changes
+  Each entry names its element by text and by place: "2nd `.card`" is the second element with that class in the HTML of that
+  slide, "3rd `<li>`" the third such tag. Places count in the file as it was before any of the changes, so find all
+  elements first, then edit. If text and place disagree, the file has changed since: go by the text.
 
 When you receive a sketch
   The copied changes can list positions of elements that were dragged. They are approximate. Work out the arrangement that
@@ -765,8 +771,10 @@ Editable text in figures
     }
     body.review-active .review-pin { display: inline-flex; }
 
-    /* Input laid over an SVG label, which cannot be contenteditable */
-    .svg-editor {
+    body.review-active .slide img[data-file] { cursor: text; }
+
+    /* Input laid over an SVG label or the text of an image placeholder, which cannot be contenteditable */
+    .svg-editor, .image-editor {
       position: fixed;
       display: none;
       z-index: 190;
@@ -777,6 +785,7 @@ Editable text in figures
       border-radius: 5px;
       padding: 1px 4px;
     }
+    .image-editor { line-height: 1.35; text-align: center; resize: none; overflow: auto; }
 
     /* Floating choice pill (Edit | Comment) */
     .action-chooser {
@@ -1041,7 +1050,7 @@ Editable text in figures
         page-break-after: always;
         break-after: page;
       }
-      .nav-bar, .review-pin, .action-chooser, .comment-popover, .comments-drawer, .svg-editor, .toast, .export-menu, .move-from { display: none !important; }
+      .nav-bar, .review-pin, .action-chooser, .comment-popover, .comments-drawer, .svg-editor, .image-editor, .toast, .export-menu, .move-from { display: none !important; }
       .slide .is-moved { translate: none !important; }
       .slide [data-review-target] { outline: none !important; }
     }
@@ -1384,6 +1393,7 @@ Editable text in figures
   <div class="start-hint">Rearrange the windows, then click the slide to start</div>
 
   <input class="svg-editor" id="svgEditor" type="text" aria-label="Edit figure text" />
+  <textarea class="image-editor" id="imageEditor" aria-label="Edit image description or path"></textarea>
 
   <!-- Floating Edit | Comment chooser for text elements -->
   <div class="action-chooser" id="actionChooser" role="menu">
@@ -1469,6 +1479,7 @@ Editable text in figures
       const counter = document.getElementById('counter');
 
       const svgEditor = document.getElementById('svgEditor');
+      const imageEditor = document.getElementById('imageEditor');
       const actionChooser = document.getElementById('actionChooser');
       const chooseEditBtn = document.getElementById('chooseEditBtn');
       const chooseCommentBtn = document.getElementById('chooseCommentBtn');
@@ -1501,6 +1512,8 @@ Editable text in figures
       let reviewMode = false;
       let selectedEl = null;
       let editingEl = null;
+      let editingImage = null; // { img, attr } while the description or path on a placeholder is edited
+      let clickedImage = null; // the same, for the text under the latest click
       let editingCommentIdx = -1;
       let comments = [];
       let textEdits = {}; // targetId -> { slide, before, after }
@@ -1623,6 +1636,7 @@ Editable text in figures
       }
 
       function stopEditing() {
+        if (editingImage) stopImageEditing();
         if (!editingEl) return;
         const el = editingEl;
         const isSvg = el instanceof SVGElement;
@@ -1665,7 +1679,7 @@ Editable text in figures
       // A removal is recorded under the element's place in the file, as tag name and position
       const removalId = (el) => { const at = sourceIndex.get(el); return at && 'rm-' + at.tag + '-' + at.n; };
       function elementFor(id) {
-        const m = id.match(/^rm-(.+)-(\d+)$/);
+        const m = id.match(/^rm-(.+)-(\d+)$/) || id.match(/^(img)-(\d+)-(?:alt|src)$/);
         if (!m) return stage.querySelector('[data-review-target="' + id + '"]');
         for (const [el, at] of sourceIndex) if (at.tag === m[1] && at.n === Number(m[2])) return el;
         return null;
@@ -1713,6 +1727,8 @@ Editable text in figures
         const el = elementFor(id);
         if (textEdits[id] && textEdits[id].removed) {
           if (el) el.classList.remove('is-removed');
+        } else if (textEdits[id] && textEdits[id].image) {
+          if (el) setImageText(el, textEdits[id].image, textEdits[id].before);
         } else if (el && el.hasAttribute('data-orig-html')) {
           if (el instanceof SVGElement) el.textContent = el.getAttribute('data-orig-text');
           else el.innerHTML = el.getAttribute('data-orig-html');
@@ -1735,6 +1751,12 @@ Editable text in figures
         // Removals last: they are recognized by their text, including edits made inside them
         entries.filter(([, e]) => !e.removed).concat(entries.filter(([, e]) => e.removed)).forEach(([id, edit]) => {
           const el = elementFor(id);
+          if (el && edit.image) {
+            if (imageText(el, edit.image) !== edit.before) return;
+            setImageText(el, edit.image, edit.after);
+            textEdits[id] = edit;
+            return;
+          }
           if (!el || textOf(el) !== edit.before) return;
           if (edit.removed) {
             el.classList.add('is-removed');
@@ -1931,7 +1953,7 @@ Editable text in figures
           const item = document.createElement('div');
           item.className = 'drawer-item is-edit';
           item.innerHTML =
-            '<div class="drawer-meta"><span>Slide ' + Number(edit.slide) + ' ' + (edit.removed ? '(removed)' : edit.notes ? '(notes)' : '(text edit)') + '</span><button type="button" class="drawer-del">Undo</button></div>' +
+            '<div class="drawer-meta"><span>Slide ' + Number(edit.slide) + ' ' + (edit.removed ? '(removed)' : edit.notes ? '(notes)' : edit.image ? '(' + IMAGE_TEXT[edit.image] + ')' : '(text edit)') + '</span><button type="button" class="drawer-del">Undo</button></div>' +
             '<div class="drawer-target"></div>' +
             '<div class="drawer-text"></div>';
           item.querySelector('.drawer-target').textContent = edit.removed ? edit.label : edit.before;
@@ -1957,14 +1979,22 @@ Editable text in figures
       // ---- Save: write text and notes edits into the deck's own HTML file ----
       // The file is edited as text, one element at a time, so everything else in it stays as it was.
 
-      // Where each element sits in the file: its tag name, and its position among the tags of that name
+      // Where each element sits in the file: its tag name, and its position among the tags of that name.
+      // For the report also its place in the slide, by its first class or else its tag: "2nd `.card`"
       function indexSource() {
-        const index = new Map(), seen = {};
+        const index = new Map(), seen = {}, inSlide = new Map();
+        const nth = (n) => n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
         document.getElementById('stage').querySelectorAll('*').forEach((el) => {
           if (el.closest('.review-pin')) return;
           const tag = el.tagName.toLowerCase();
           seen[tag] = (seen[tag] || 0) + 1;
-          index.set(el, { tag, n: seen[tag] - 1 });
+          const slide = el.closest('.slide');
+          if (!inSlide.has(slide)) inSlide.set(slide, {});
+          const counts = inSlide.get(slide), places = {};
+          const classes = el instanceof SVGElement ? [] : Array.from(el.classList).filter((c) => !/^(is-|has-comment$|will-remove$|active$)/.test(c));
+          classes.map((c) => '.' + c).concat('<' + tag + '>').forEach((name) => { counts[name] = (counts[name] || 0) + 1; places[name] = counts[name]; });
+          const name = Object.keys(places)[0];
+          index.set(el, { tag, n: seen[tag] - 1, place: nth(places[name]) + ' `' + name + '`' });
         });
         return index;
       }
@@ -1985,10 +2015,22 @@ Editable text in figures
           } else if (++count === n) {
             outerStart = m.index;
             start = re.lastIndex;
+            if (tag === 'img') return { start, end: start, outerStart, outerEnd: start }; // has no content or end tag
             depth = 1;
           }
         }
         return null;
+      }
+
+      // Where an attribute stands in the n-th <img>, with its value; just after "<img" when it has none
+      function findImageAttribute(src, n, name) {
+        const range = findInSource(src, 'img', n);
+        if (!range) return null;
+        const from = range.outerStart + 4, re = /([^\s"'<>\/=]+)(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'>]+))?/g;
+        const tag = src.slice(from, range.outerEnd);
+        let m;
+        while ((m = re.exec(tag))) if (m[1].toLowerCase() === name) return { start: from + m.index, end: from + re.lastIndex, space: '' };
+        return { start: from, end: from, space: ' ' };
       }
 
       const escapeText = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -2018,6 +2060,11 @@ Editable text in figures
         const changes = ids.map((id) => {
           const el = elementFor(id);
           const at = el && sourceIndex.get(el);
+          if (at && textEdits[id].image) {
+            const attr = textEdits[id].image, spot = findImageAttribute(src, at.n, attr);
+            if (!spot) throw new Error('Could not find an edited image in the file. Nothing was saved.');
+            return { start: spot.start, end: spot.end, text: spot.space + attr + '="' + escapeText(textEdits[id].after).replace(/"/g, '&quot;') + '"' };
+          }
           if (at) {
             const range = findInSource(src, at.tag, at.n);
             if (!range) throw new Error('Could not find an edited text in the file. Nothing was saved.');
@@ -2314,7 +2361,7 @@ Editable text in figures
           const els = Array.from(slide.querySelectorAll('h1, h2, ' + OBJECTS + ', .is-moved')).filter((el) => !el.closest('.is-removed') && (el.matches('.is-moved') || !el.parentElement.closest(OBJECTS)));
           lines.push('**Slide ' + (i + 1) + '**, as it looks now, from top to bottom:');
           boxesOf(slide, els).sort((a, b) => Math.abs(a.y - b.y) > 24 ? a.y - b.y : a.x - b.x).forEach((b) => {
-            lines.push('- ' + objectName(b.el) + ' "' + shortLabel(b.el) + '": ' + b.x + ',' + b.y + ' (' + b.w + 'x' + b.h + ')' + (b.el.matches('.is-moved') ? ' ← **moved** from ' + b.x0 + ',' + b.y0 : ''));
+            lines.push('- ' + objectName(b.el) + ' "' + shortLabel(b.el) + '"' + (placeOf(b.el) && ' (' + placeOf(b.el) + ')') + ': ' + b.x + ',' + b.y + ' (' + b.w + 'x' + b.h + ')' + (b.el.matches('.is-moved') ? ' ← **moved** from ' + b.x0 + ',' + b.y0 : ''));
           });
           lines.push('');
         });
@@ -2375,10 +2422,18 @@ Editable text in figures
         });
       }
 
-      // ---- Placeholders: a missing image shows its description (alt) and file name in the same shape ----
+      // ---- Placeholders: a missing image shows its description (alt) and path in the same shape ----
+      const IMAGE_TEXT = { alt: 'image description', src: 'image file' };
+      const placeholderText = new WeakMap(); // img -> where its texts are drawn, to edit them there
+      const sourceOf = (img) => img.dataset.file || img.getAttribute('src') || '';
       function fileName(img) {
-        const name = (img.dataset.file || img.getAttribute('src') || '').split(/[?#]/)[0].split('/').pop();
+        const name = sourceOf(img).split(/[?#]/)[0].split('/').pop();
         try { return decodeURIComponent(name); } catch (_) { return name; }
+      }
+      function filePath(img) {
+        const path = sourceOf(img).split(/[?#]/)[0];
+        if (path.startsWith('data:')) return 'embedded image';
+        try { return decodeURIComponent(path); } catch (_) { return path; }
       }
       function placeholderFor(img) {
         const w = Number(img.getAttribute('width')) || 1280, h = Number(img.getAttribute('height')) || 720;
@@ -2395,18 +2450,82 @@ Editable text in figures
         }
         const step = size * 1.35, top = h / 2 - ((lines.length + 1) * step) / 2;
         const line = (s, i, more) => '<text x="' + w / 2 + '" y="' + (top + i * step) + '" text-anchor="middle" font-family="Arial, sans-serif" ' + more + '>' + escapeText(s) + '</text>';
-        const small = Math.min(size * 0.72, (w * 0.84) / (Math.max(1, fileName(img).length) * 0.55));
+        const small = Math.min(size * 0.72, (w * 0.84) / (Math.max(1, filePath(img).length) * 0.55));
         const m = size * 0.5;
+        placeholderText.set(img, { w, split: top + (lines.length + 0.7) * step,
+          alt: { y: top + ((lines.length - 1) / 2 + 1.15) * step - size * 0.35, size, lines: lines.length },
+          src: { y: top + (lines.length + 1.4) * step - small * 0.35, size: small, lines: 1 } });
         return 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '"><rect width="' + w + '" height="' + h + '" fill="#f7f9fc"/><rect x="' + m + '" y="' + m + '" width="' + (w - 2 * m) + '" height="' + (h - 2 * m) + '" rx="' + size * 0.6 + '" fill="none" stroke="#94a3b8" stroke-width="' + size * 0.08 + '" stroke-dasharray="' + size * 0.4 + ' ' + size * 0.3 + '"/>' +
           line('Image', 0, 'font-size="' + size * 0.72 + '" font-weight="700" fill="#526071"') +
           lines.map((l, i) => line(l, i + 1.15, 'font-size="' + size + '" fill="#1b2430"')).join('') +
-          line(fileName(img), lines.length + 1.4, 'font-size="' + small + '" fill="#526071"') + '</svg>');
+          line(filePath(img), lines.length + 1.4, 'font-size="' + small + '" fill="#526071"') + '</svg>');
       }
       function usePlaceholder(img) {
         if (img.dataset.file) return;
         img.dataset.file = img.getAttribute('src') || '';
         img.src = placeholderFor(img);
       }
+
+      // ---- Edit the description or path on a placeholder ----
+      const imageText = (img, attr) => attr === 'src' ? sourceOf(img) : img.getAttribute('alt') || '';
+      function setImageText(img, attr, value) {
+        img.addEventListener('load', refreshNotes, { once: true });
+        if (attr === 'src') {
+          delete img.dataset.file;
+          img.src = value; // shows the image if it is there, or else a new placeholder
+        } else {
+          img.alt = value;
+          if (img.dataset.file) img.src = placeholderFor(img);
+        }
+      }
+      // The text of a placeholder at this point: the path at the bottom, the description above it
+      function imageTextAt(e) {
+        const img = e.target, drawn = img.tagName === 'IMG' && img.dataset.file && placeholderText.get(img);
+        if (!drawn || !sourceIndex.has(img) || img.closest('[data-review-kind="text"]')) return null;
+        const rect = img.getBoundingClientRect();
+        return { img, attr: (e.clientY - rect.top) * drawn.w / rect.width > drawn.split ? 'src' : 'alt' };
+      }
+      function startImageEditing(target) {
+        if (saving) return;
+        stopEditing();
+        closePopovers();
+        editingImage = target;
+        const rect = target.img.getBoundingClientRect(), drawn = placeholderText.get(target.img), line = drawn[target.attr];
+        const k = rect.width / drawn.w, font = Math.max(12, line.size * k);
+        imageEditor.value = imageText(target.img, target.attr);
+        Object.assign(imageEditor.style, { display: 'block', fontSize: font + 'px', width: rect.width * 0.9 + 'px', left: rect.left + rect.width * 0.05 + 'px' });
+        // Lies over the drawn text, and grows around its middle with what is typed
+        const fit = () => {
+          imageEditor.style.height = '0';
+          const height = Math.min(Math.max(imageEditor.scrollHeight + 4, line.lines * font * 1.35 + 6), rect.height * 0.9);
+          imageEditor.style.height = height + 'px';
+          imageEditor.style.top = Math.max(rect.top, Math.min(rect.bottom - height, rect.top + line.y * k - height / 2)) + 'px';
+        };
+        imageEditor.oninput = fit;
+        fit();
+        imageEditor.focus();
+        imageEditor.setSelectionRange(imageEditor.value.length, imageEditor.value.length);
+      }
+      function stopImageEditing() {
+        const { img, attr } = editingImage;
+        editingImage = null;
+        imageEditor.style.display = 'none';
+        imageEditor.blur();
+        const now = imageText(img, attr), after = imageEditor.value.replace(/\s+/g, ' ').trim();
+        if (!after || after === now) return;
+        const id = 'img-' + sourceIndex.get(img).n + '-' + attr;
+        const before = textEdits[id] ? textEdits[id].before : now;
+        setImageText(img, attr, after);
+        if (after === before) delete textEdits[id];
+        else {
+          textEdits[id] = { slide: slides.indexOf(img.closest('.slide')) + 1, image: attr, before, after };
+          showToast('Edit saved');
+        }
+        saveTextEdits();
+        renderPinsAndDrawer();
+        refreshNotes();
+      }
+
       const images = () => Array.from(stage.querySelectorAll('img'));
       stage.addEventListener('error', (e) => { if (e.target.tagName === 'IMG') usePlaceholder(e.target); }, true);
       images().forEach((img) => { if (img.complete && !img.naturalWidth) usePlaceholder(img); });
@@ -2445,7 +2564,6 @@ Editable text in figures
         r.onerror = () => reject(r.error);
         r.readAsDataURL(blob);
       });
-      const sourceOf = (img) => img.dataset.file || img.getAttribute('src') || '';
       const isWeb = (img) => /^(https?:)?\/\//.test(sourceOf(img));
       const linked = () => images().filter((img) => sourceOf(img) && !sourceOf(img).startsWith('data:'));
       let fetched = new Map(); // by src: images the page may read by itself
@@ -2516,29 +2634,42 @@ Editable text in figures
         document.execCommand('insertText', false, e.clipboardData.getData('text/plain').replace(/\s+/g, ' '));
       });
 
+      const placeOf = (el) => { const at = el && sourceIndex.get(el); return at ? at.place : ''; };
+      // A comment can outlive a change of the file, and then sit on another element: leave the place out
+      function commentPlace(c) {
+        const el = stage.querySelector('[data-review-target="' + c.targetId + '"]');
+        if (!el || c.kind === 'notes') return '';
+        const edited = el.matches('[data-orig-text]') || el.querySelector('[data-orig-text]');
+        return edited || elementLabel(el) === c.excerpt ? placeOf(el) : '';
+      }
       function buildMarkdownReport() {
         const lines = ['# Review feedback for `' + DECK_NAME + '`', ''];
+        const at = (place) => place && ', ' + place;
+        if (comments.length || Object.keys(textEdits).length || movedEls().length) {
+          lines.push('Places such as "2nd `.card`" count within the HTML of that slide, in the file before these changes.', '');
+        }
         if (comments.length) {
           lines.push('## Comments');
           comments.forEach((c, i) => {
-            lines.push((i + 1) + '. **Slide ' + c.slide + '** (' + c.kind + ': *"' + c.excerpt + '"*) — ' + c.comment);
+            lines.push((i + 1) + '. **Slide ' + c.slide + '**' + at(commentPlace(c)) + ' (' + c.kind + ': *"' + c.excerpt + '"*) — ' + c.comment);
           });
           lines.push('');
         }
-        const live = Object.entries(textEdits).filter(([id]) => !insideRemoved(elementFor(id))).map(([, e]) => e);
+        const live = Object.entries(textEdits).filter(([id]) => !insideRemoved(elementFor(id)))
+          .map(([id, e]) => ({ ...e, place: e.notes ? '' : placeOf(elementFor(id)) }));
         const edits = live.filter((e) => !e.removed);
         const removed = live.filter((e) => e.removed);
         if (edits.length) {
           lines.push('## Inline text edits');
           edits.forEach((e, i) => {
-            lines.push((i + 1) + '. **Slide ' + e.slide + '**' + (e.notes ? ' (presenter notes)' : '') + ': "' + e.before + '" → "' + e.after + '"');
+            lines.push((i + 1) + '. **Slide ' + e.slide + '**' + at(e.place) + (e.notes ? ' (presenter notes)' : e.image ? ' (' + IMAGE_TEXT[e.image] + ')' : '') + ': "' + e.before + '" → "' + e.after + '"');
           });
           lines.push('');
         }
         if (removed.length) {
           lines.push('## Remove');
           removed.forEach((e, i) => {
-            lines.push((i + 1) + '. **Slide ' + e.slide + '**: the ' + e.removed + ' "' + e.label + '"');
+            lines.push((i + 1) + '. **Slide ' + e.slide + '**' + at(e.place) + ': the ' + e.removed + ' "' + e.label + '"');
           });
           lines.push('');
         }
@@ -2666,6 +2797,8 @@ Editable text in figures
 
       stage.addEventListener('dblclick', (e) => {
         if (!reviewMode || e.target.closest('.review-pin')) return;
+        const image = imageTextAt(e);
+        if (image) { startImageEditing(image); return; }
         const target = e.target.closest('[data-review-kind="text"]');
         if (!target || target === editingEl) return; // inside the editor, select words as usual
         stopEditing();
@@ -2695,7 +2828,8 @@ Editable text in figures
         const kind = target.getAttribute('data-review-kind');
         const targetId = target.getAttribute('data-review-target');
         const hasExisting = comments.some((c) => c.targetId === targetId);
-        chooseEditBtn.hidden = chooseEditBtn.nextElementSibling.hidden = kind !== 'text';
+        clickedImage = imageTextAt(e);
+        chooseEditBtn.hidden = chooseEditBtn.nextElementSibling.hidden = kind !== 'text' && !clickedImage;
         chooseCommentBtn.textContent = hasExisting ? '💬 Edit comment' : '💬 Comment';
         const unit = removalUnit(target);
         chooseRemoveBtn.hidden = chooseRemoveBtn.previousElementSibling.hidden = !unit;
@@ -2705,7 +2839,8 @@ Editable text in figures
 
       chooseEditBtn.addEventListener('click', (e) => {
         e.stopPropagation();
-        if (selectedEl) startEditing(selectedEl);
+        if (selectedEl && clickedImage) startImageEditing(clickedImage);
+        else if (selectedEl) startEditing(selectedEl);
       });
 
       chooseCommentBtn.addEventListener('click', (e) => {
@@ -2777,7 +2912,7 @@ Editable text in figures
 
       document.addEventListener('click', (e) => {
         if (!reviewMode) return;
-        if (actionChooser.contains(e.target) || commentPopover.contains(e.target) || commentsDrawer.contains(e.target) || e.target === svgEditor) return;
+        if (actionChooser.contains(e.target) || commentPopover.contains(e.target) || commentsDrawer.contains(e.target) || e.target === svgEditor || e.target === imageEditor) return;
         if (e.target.closest('#stage') || e.target.closest('#navBar')) return;
         stopEditing();
         closePopovers();
@@ -2991,7 +3126,7 @@ Editable text in figures
         const typing = active && (active.tagName === 'TEXTAREA' || active.tagName === 'INPUT' || active.isContentEditable);
         if (typing) {
           // Enter finishes a text edit (but not while an input method is composing)
-          if (e.key === 'Escape' || (e.key === 'Enter' && editingEl && !e.isComposing)) {
+          if (e.key === 'Escape' || (e.key === 'Enter' && (editingEl || editingImage) && !e.isComposing)) {
             e.preventDefault();
             stopEditing();
             closePopovers();
@@ -3073,7 +3208,7 @@ Editable text in figures
 
       viewport.addEventListener('touchend', (e) => {
         if (e.touches.length < 2) pinchStartDist = null;
-        if (editingEl || e.changedTouches.length !== 1) return;
+        if (editingEl || editingImage || e.changedTouches.length !== 1) return;
 
         // Double-tap on slide toggles 2x zoom when presenting
         if (!reviewMode && e.target.closest('#stage') && touchStartX !== null) {
@@ -3104,7 +3239,7 @@ Editable text in figures
 
       // The overlaid input does not follow the slide, so finish the edit when it moves
       function stopSvgEditing() {
-        if (editingEl instanceof SVGElement) stopEditing();
+        if (editingImage || editingEl instanceof SVGElement) stopEditing();
       }
       window.addEventListener('resize', stopSvgEditing);
       viewport.addEventListener('scroll', stopSvgEditing);

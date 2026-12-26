@@ -26,7 +26,7 @@ Your LLM writes one HTML file. You give feedback right in it. Nothing to install
 
 Put them in a folder called `images` next to the deck, and send that folder along with it, or use **Export**.
 If an image is missing, for example because you opened only the HTML file on your phone, the slide shows
-a placeholder with its description.
+a placeholder with its description and path. Double-click either one to change it.
 
 ## Good to know
 
