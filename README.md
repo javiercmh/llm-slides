@@ -15,6 +15,8 @@ Then you copy your feedback, which names every element, and paste it back to you
 **[Open the tutorial](https://javiercmh.github.io/llm-slides/examples/2026-12-26-llm-slides.html)**, an example deck made with
 llm-slides that explains llm-slides. You can try everything on it: your changes stay in your browser.
 
+**[Watch the video tutorial](https://www.youtube.com/watch?v=gHzf0T3SzyY)** (6 minutes, with subtitles).
+
 ## How to use it
 
 1. Download [`template.html`](template.html), give it to your LLM and ask for a deck, for example:
